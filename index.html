@@ -1,0 +1,1173 @@
+<title>HDH Contribution Graph</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --surface-raised: #ffffff;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --border: rgba(11,11,11,0.10);
+    --accent: #2a78d6;
+    --accent-ink: #ffffff;
+
+    /* sequential blue ramp (calendar) */
+    --seq-0: #eef0ee;
+    --seq-1: #cde2fb;
+    --seq-2: #9ec5f4;
+    --seq-3: #5598e7;
+    --seq-4: #256abf;
+    --seq-5: #104281;
+
+    /* categorical (contributors) */
+    --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
+    --c5: #e87ba4; --c6: #4a3aa7; --c7: #1a9e9e; --cx: #b9b7ae;
+
+    /* diverging (code frequency) */
+    --div-pos: #2a78d6; --div-neg: #e34948; --div-mid: #c3c2b7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --surface-raised: #202020;
+      --ink: #ffffff;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --border: rgba(255,255,255,0.10);
+      --accent: #3987e5;
+      --accent-ink: #ffffff;
+      --seq-0: #232320;
+      --seq-1: #184f95;
+      --seq-2: #1c5cab;
+      --seq-3: #256abf;
+      --seq-4: #3987e5;
+      --seq-5: #86b6ef;
+      --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+      --c5: #d55181; --c6: #9085e9; --c7: #0e9f9f; --cx: #55544e;
+      --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-raised: #202020;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --border: rgba(255,255,255,0.10);
+    --accent: #3987e5;
+    --accent-ink: #ffffff;
+    --seq-0: #232320;
+    --seq-1: #184f95;
+    --seq-2: #1c5cab;
+    --seq-3: #256abf;
+    --seq-4: #3987e5;
+    --seq-5: #86b6ef;
+    --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+    --c5: #d55181; --c6: #9085e9; --c7: #0e9f9f; --cx: #55544e;
+    --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+  }
+
+  * { box-sizing: border-box; }
+  body { background: var(--page); margin: 0; }
+  .viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    padding: 32px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* ---- header ---- */
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .title-block h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  .title-block .sub {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .branch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px 3px 8px;
+  }
+  .branch-pill svg { width: 12px; height: 12px; }
+  .asof { font-size: 12px; color: var(--muted); text-align: right; }
+
+  /* ---- stat tiles ---- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .stat .value {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .value .unit { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+
+  /* ---- cards ---- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px 20px;
+  }
+  .card h2 {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0 0 2px;
+  }
+  .card .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+
+  /* ---- calendar heatmap ---- */
+  .cal-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .cal-svg { display: block; }
+  .cal-svg text { fill: var(--muted); font-size: 9px; font-family: inherit; }
+  .cal-cell { stroke: var(--page); stroke-width: 1px; rx: 2px; }
+  .cal-tip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--ink);
+    color: var(--page);
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    transform: translate(-50%, -130%);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.08s;
+    z-index: 5;
+  }
+  .cal-wrap { position: relative; }
+  .cal-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+  .cal-legend .sw { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ---- individual (spotlight) calendars ---- */
+  .indiv-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+    gap: 10px;
+  }
+  .indiv-cal-card {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px 8px;
+  }
+  .indiv-cal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .indiv-cal-name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .indiv-cal-total { font-size: 11px; color: var(--muted); flex: none; }
+  .indiv-cal-scroll { overflow-x: auto; max-width: 100%; }
+  .indiv-cal-svg { display: block; }
+  .indiv-cal-svg rect { stroke: var(--surface-raised); stroke-width: 0.5px; }
+  .indiv-cal-empty { font-size: 11px; color: var(--muted); font-style: italic; padding: 10px 0 2px; }
+
+  /* ---- legend swatch as a little dashed line (color + dash = identity) ---- */
+  .legend-line .swatch-line { flex: none; display: block; }
+
+  /* ---- two column grid ---- */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 780px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* ---- contributors leaderboard ---- */
+  .leader-row {
+    display: grid;
+    grid-template-columns: 20px 1fr 56px;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+  .leader-row:last-child { border-bottom: none; }
+  .leader-rank { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .leader-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px;}
+  .leader-name { font-size: 12.5px; font-weight: 600; }
+  .leader-delta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;}
+  .leader-delta .add { color: var(--div-pos); }
+  .leader-delta .del { color: var(--div-neg); }
+  .leader-bar-track { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; display: flex; }
+  .leader-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+  .leader-bar-fill.pr { background: var(--c1); border-radius: 3px 0 0 3px; }
+  .leader-bar-fill.cr { background: var(--c3); border-radius: 0 3px 3px 0; }
+  .leader-bar-fill.pr:last-child { border-radius: 3px; }
+  .leader-commits { text-align: right; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .leader-breakdown { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .leader-breakdown .n-pr { color: var(--c1); font-weight: 600; }
+  .leader-breakdown .n-cr { color: var(--c3); font-weight: 600; }
+  .leader-more { font-size: 11px; color: var(--muted); margin-top: 10px; }
+  .scroll-box {
+    max-height: 480px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .scroll-box::-webkit-scrollbar { width: 8px; }
+  .scroll-box::-webkit-scrollbar-thumb { background: var(--grid); border-radius: 4px; }
+
+  /* ---- monthly lines-changed matrix ---- */
+  .monthly-lines-scroll {
+    max-height: 480px;
+    overflow: auto;
+  }
+  .monthly-lines-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .monthly-lines-scroll::-webkit-scrollbar-thumb { background: var(--grid); border-radius: 4px; }
+  .monthly-lines-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+  .monthly-lines-table th, .monthly-lines-table td {
+    padding: 6px 10px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .monthly-lines-table th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    text-align: right;
+    z-index: 1;
+  }
+  .monthly-lines-table td { text-align: right; }
+  .monthly-lines-table .ml-name-th, .monthly-lines-table .ml-name-cell {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 600;
+    z-index: 2;
+  }
+  .monthly-lines-table .ml-name-th { z-index: 3; }
+  .monthly-lines-table tr:last-child td { border-bottom: none; }
+  .ml-cell-inner { display: flex; flex-direction: column; gap: 3px; min-width: 62px; }
+  .ml-val { font-variant-numeric: tabular-nums; }
+  .ml-val.ml-empty { color: var(--muted); }
+  .ml-bar-track { height: 4px; background: var(--grid); border-radius: 2px; overflow: hidden; }
+  .ml-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; }
+  .ml-flag { color: var(--accent); font-size: 10px; margin-left: 1px; cursor: help; }
+  .ml-flag-note { font-style: italic; }
+
+  /* ---- PR / CR activity list ---- */
+  .pr-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+  .pr-row:last-child { border-bottom: none; }
+  .pr-row-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pr-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .pr-num {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .pr-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-right: 5px;
+    vertical-align: 1px;
+  }
+  .pr-badge.pr { background: color-mix(in srgb, var(--c1) 18%, transparent); color: var(--c1); }
+  .pr-badge.cr { background: color-mix(in srgb, var(--c3) 18%, transparent); color: var(--c3); }
+  .pr-delta {
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex: none;
+  }
+  .pr-delta .add { color: var(--div-pos); }
+  .pr-delta .del { color: var(--div-neg); }
+  .pr-meta {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pr-meta .author { color: var(--ink-2); font-weight: 500; }
+
+  /* ---- trend / frequency charts ---- */
+  .chart-svg { display: block; width: 100%; height: auto; }
+  .chart-svg .axis-label { fill: var(--muted); font-size: 10px; font-family: inherit; }
+  .chart-svg .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart-svg .zero-line { stroke: var(--ink-2); stroke-width: 1; }
+  .indiv-trend-svg .gridline { stroke: var(--grid); stroke-width: 1; }
+  .legend-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .legend-line .item { display: flex; align-items: center; gap: 5px; }
+  .legend-line .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .legend-line.filterable .item.pickable { cursor: pointer; border-radius: 4px; padding: 1px 4px; margin: -1px -4px; }
+  .legend-line.filterable .item.pickable:hover { background: var(--border); }
+  .legend-line.filterable .item.pickable:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+  .legend-line.filterable .item.inactive { color: var(--muted); opacity: 0.55; }
+  .legend-line.filterable .item.inactive .swatch-line { opacity: 0.45; }
+  .trend-filter-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .trend-hint { font-size: 11px; color: var(--muted); }
+  .trend-reset {
+    font: inherit;
+    font-size: 11px;
+    color: var(--accent);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    flex: none;
+  }
+  .trend-reset:hover { opacity: 0.75; }
+
+  .footnote {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+</style>
+
+<div class="viz-root" id="root">
+
+  <div class="header">
+    <div class="title-block">
+      <h1>harness-developer-hub</h1>
+      <div class="sub mono" id="subline">Harness Code &middot; PROD / Harness_Commons</div>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+      <span class="branch-pill mono">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="4" cy="3" r="1.6"/><circle cx="4" cy="13" r="1.6"/><circle cx="12" cy="8" r="1.6"/><path d="M4 4.6V11.4M4 6.5c0 1 .8 1.5 2 1.5h3c1.2 0 2 .8 2 1.5v.5"/></svg>
+        main
+      </span>
+      <span class="asof" id="asof"></span>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <h2>Contribution activity</h2>
+    <p class="card-sub" id="cal-sub">Commits per day on <span class="mono">main</span>, past 12 months</p>
+    <div class="cal-wrap">
+      <div class="cal-scroll"><svg class="cal-svg" id="cal-svg"></svg></div>
+      <div class="cal-tip" id="cal-tip"></div>
+    </div>
+    <div class="cal-legend">
+      <span>Less</span>
+      <span class="sw" style="background:var(--seq-0)"></span>
+      <span class="sw" style="background:var(--seq-1)"></span>
+      <span class="sw" style="background:var(--seq-2)"></span>
+      <span class="sw" style="background:var(--seq-3)"></span>
+      <span class="sw" style="background:var(--seq-4)"></span>
+      <span class="sw" style="background:var(--seq-5)"></span>
+      <span>More</span>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>All Contributors</h2>
+      <p class="card-sub" id="contrib-sub">All contributors, ranked by commits to <span class="mono">main</span></p>
+      <div class="scroll-box"><div id="leaderboard"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Doc Eng - Individual contribution activity</h2>
+      <p class="card-sub" id="indiv-cal-sub">Commits per day on <span class="mono">main</span>, past 12 months &middot; doc engineering contributors, ranked by commits</p>
+      <div class="scroll-box"><div class="indiv-cal-grid" id="indiv-cal-grid"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Doc Eng - Monthly Contributors by lines changed</h2>
+    <p class="card-sub" id="monthly-lines-sub">Same ranking as the leaderboard below, broken out by month &middot; each row's bar scales to that person's own busiest month</p>
+    <div class="monthly-lines-scroll"><table class="monthly-lines-table" id="monthly-lines-table"></table></div>
+    <p class="card-sub ml-flag-note" id="monthly-lines-flag-note" style="margin:10px 0 0; display:none;"></p>
+  </div>
+
+  <div class="card">
+    <h2>Doc Eng - Contributors by lines changed</h2>
+    <p class="card-sub" id="lines-sub">Ranked by total lines changed (additions + deletions) rather than commit count - a few large PRs can outweigh many small ones &middot; bar width uses a &radic; scale so one outlier doesn't flatten the rest</p>
+    <div class="scroll-box"><div id="lines-leaderboard"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Weekly commits, doc engineers</h2>
+    <p class="card-sub" id="trend-sub">Commits per week &middot; doc engineers, ranked by total commits</p>
+    <svg class="chart-svg" id="trend-svg" viewBox="0 0 1000 420"></svg>
+    <div class="trend-filter-row">
+      <span class="trend-hint">Click a name to filter &middot; click more to compare a few</span>
+      <button type="button" id="trend-reset" class="trend-reset" style="display:none">Show all</button>
+    </div>
+    <div class="legend-line filterable" id="trend-legend"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Commit activity</h2>
+      <p class="card-sub">Commits per week</p>
+      <svg class="chart-svg" id="activity-svg" viewBox="0 0 460 160"></svg>
+    </div>
+    <div class="card">
+      <h2>Code frequency</h2>
+      <p class="card-sub">Additions / deletions per week (√ scale)</p>
+      <svg class="chart-svg" id="freq-svg" viewBox="0 0 460 200"></svg>
+      <div class="legend-line">
+        <span class="item"><span class="dot" style="background:var(--div-pos)"></span>additions</span>
+        <span class="item"><span class="dot" style="background:var(--div-neg)"></span>deletions</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>PR vs. CR activity</h2>
+      <p class="card-sub" id="pr-sub">Docs-as-code pull requests vs. GitBook UI change requests, by author</p>
+      <div class="scroll-box"><div id="pr-leaderboard"></div></div>
+      <div class="legend-line">
+        <span class="item"><span class="dot" style="background:var(--c1)"></span>PR (docs-as-code)</span>
+        <span class="item"><span class="dot" style="background:var(--c3)"></span>CR (GitBook UI)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Recent activity</h2>
+      <p class="card-sub" id="pr-recent-sub">Most recent merges to <span class="mono">main</span></p>
+      <div class="scroll-box"><div id="pr-recent"></div></div>
+    </div>
+  </div>
+
+  <div class="footnote" id="footnote"></div>
+</div>
+
+<script>
+const DATA = {"generated_at": "2026-12-29", "repo": "harness-developer-hub", "branch": "main", "total_commits": 2806, "total_contributors": 115, "date_range": {"min": "2026-08-25", "max": "2026-12-29"}, "calendar": {"2026-11-06": 34, "2026-11-05": 29, "2026-11-04": 43, "2026-11-03": 21, "2026-11-02": 38, "2026-11-01": 1, "2026-10-31": 2, "2026-10-30": 46, "2026-10-29": 39, "2026-10-28": 61, "2026-10-27": 35, "2026-10-26": 26, "2026-10-25": 1, "2026-10-24": 2, "2026-10-23": 28, "2026-10-22": 49, "2026-10-21": 26, "2026-10-20": 6, "2026-10-19": 21, "2026-10-18": 2, "2026-10-16": 44, "2026-10-15": 27, "2026-10-14": 28, "2026-10-13": 24, "2026-10-12": 15, "2026-10-09": 43, "2026-10-08": 30, "2026-10-07": 33, "2026-10-06": 22, "2026-10-05": 80, "2026-10-04": 1, "2026-10-03": 1, "2026-10-02": 3, "2026-10-01": 41, "2026-09-30": 40, "2026-09-29": 48, "2026-09-28": 18, "2026-09-25": 24, "2026-09-24": 41, "2026-09-23": 38, "2026-09-22": 39, "2026-09-21": 21, "2026-09-18": 2, "2026-09-17": 33, "2026-09-16": 20, "2026-09-15": 38, "2026-09-14": 4, "2026-09-11": 14, "2026-09-10": 37, "2026-09-09": 37, "2026-09-08": 38, "2026-09-07": 27, "2026-09-05": 2, "2026-09-04": 30, "2026-09-03": 8, "2026-09-02": 21, "2026-09-01": 29, "2026-08-31": 25, "2026-08-29": 1, "2026-08-28": 7, "2026-08-27": 68, "2026-08-26": 3, "2026-08-25": 1, "2026-11-10": 49, "2026-11-09": 8, "2026-11-20": 39, "2026-11-19": 67, "2026-11-18": 32, "2026-11-17": 39, "2026-11-16": 24, "2026-11-13": 42, "2026-11-12": 51, "2026-11-11": 31, "2026-11-30": 30, "2026-11-27": 12, "2026-11-26": 42, "2026-11-25": 39, "2026-11-24": 20, "2026-11-23": 30, "2026-12-29": 4, "2026-12-28": 35, "2026-12-24": 16, "2026-12-23": 36, "2026-12-22": 54, "2026-12-21": 25, "2026-12-20": 2, "2026-12-19": 1, "2026-12-18": 12, "2026-12-17": 25, "2026-12-16": 36, "2026-12-15": 23, "2026-12-14": 27, "2026-12-12": 1, "2026-12-11": 65, "2026-12-10": 41, "2026-12-09": 29, "2026-12-08": 52, "2026-12-07": 28, "2026-12-05": 1, "2026-12-04": 2, "2026-12-03": 37, "2026-12-02": 50, "2026-12-01": 33}, "calendar_range": {"start": "2025-12-24", "end": "2026-12-29"}, "weekly_activity": [{"week": "2026-08-24", "commits": 80, "additions": 1190940, "deletions": 2242}, {"week": "2026-08-31", "commits": 115, "additions": 75060, "deletions": 7284}, {"week": "2026-09-07", "commits": 153, "additions": 46754, "deletions": 50160}, {"week": "2026-09-14", "commits": 97, "additions": 12609, "deletions": 8738}, {"week": "2026-09-21", "commits": 163, "additions": 22740, "deletions": 25732}, {"week": "2026-09-28", "commits": 152, "additions": 43168, "deletions": 28228}, {"week": "2026-10-05", "commits": 208, "additions": 107011, "deletions": 43319}, {"week": "2026-10-12", "commits": 140, "additions": 54858, "deletions": 36515}, {"week": "2026-10-19", "commits": 133, "additions": 36195, "deletions": 50302}, {"week": "2026-10-26", "commits": 210, "additions": 80545, "deletions": 16368}, {"week": "2026-11-02", "commits": 165, "additions": 28768, "deletions": 10665}, {"week": "2026-11-09", "commits": 181, "additions": 26870, "deletions": 7896}, {"week": "2026-11-16", "commits": 201, "additions": 16373, "deletions": 5004}, {"week": "2026-11-23", "commits": 143, "additions": 124269, "deletions": 113383}, {"week": "2026-11-30", "commits": 153, "additions": 170018, "deletions": 30930}, {"week": "2026-12-07", "commits": 216, "additions": 50775, "deletions": 52837}, {"week": "2026-12-14", "commits": 126, "additions": 66165, "deletions": 51448}, {"week": "2026-12-21", "commits": 131, "additions": 31395, "deletions": 20178}, {"week": "2026-12-28", "commits": 39, "additions": 5565, "deletions": 3565}], "contributors": [{"name": "richard.black", "commits": 276, "additions": 1272721, "deletions": 22281, "email": "richard.black@harness.io"}, {"name": "smriti.satyanarayana", "commits": 269, "additions": 39012, "deletions": 22652, "email": "smriti.satyanarayana@harness.io"}, {"name": "Austin Lai", "commits": 261, "additions": 85499, "deletions": 58048, "email": "austin.lai@harness.io"}, {"name": "Krishnamoorthy Hegde", "commits": 251, "additions": 167575, "deletions": 76223, "email": "krishnamoorthy.hegde@harness.io"}, {"name": "Abhijeet Sharma", "commits": 242, "additions": 25737, "deletions": 14099, "email": "abhijeet.sharma1@harness.io"}, {"name": "Vishal Vishwaroop", "commits": 170, "additions": 48347, "deletions": 30255, "email": "vishal.vishwaroop@harness.io"}, {"name": "Amrutha Bhat", "commits": 164, "additions": 65996, "deletions": 71785, "email": "amrutha.bhat@harness.io"}, {"name": "Deena Kiran MK", "commits": 137, "additions": 23867, "deletions": 12062, "email": "deena.mk@harness.io"}, {"name": "Arpit Agrawal", "commits": 90, "additions": 39532, "deletions": 31050, "email": "arpit.agrawal@harness.io"}, {"name": "Ashutosh Bhadauriya", "commits": 72, "additions": 70522, "deletions": 99710, "email": "ashutosh.bhadauriya@harness.io"}, {"name": "Divya Shree H S", "commits": 71, "additions": 11278, "deletions": 9480, "email": "divyashree.hs@harness.io"}, {"name": "Anubhuti Khare", "commits": 66, "additions": 99625, "deletions": 32182, "email": "anubhuti.khare@harness.io"}, {"name": "harness-fme-cosmos", "commits": 65, "additions": 9054, "deletions": 10841, "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io"}, {"name": "Aayushi Sinha", "commits": 63, "additions": 3089, "deletions": 1689, "email": "aayushi.sinha@harness.io"}, {"name": "ambuj.lal", "commits": 60, "additions": 3907, "deletions": 1770, "email": "ambuj.lal@harness.io"}, {"name": "sayanta.banerjee", "commits": 60, "additions": 66045, "deletions": 33263, "email": "sayanta.banerjee@harness.io"}, {"name": "Sinchana V", "commits": 45, "additions": 8874, "deletions": 3603, "email": "sinchana.v@harness.io"}, {"name": "Ashok Nayak", "commits": 38, "additions": 8919, "deletions": 3165, "email": "ashok.nayak@harness.io"}, {"name": "Satyam Kumar Thakur", "commits": 36, "additions": 45401, "deletions": 13920, "email": "satyam.thakur@harness.io"}, {"name": "aswin.animon", "commits": 35, "additions": 5073, "deletions": 2291, "email": "aswin.animon@harness.io"}, {"name": "kendra.marquart", "commits": 27, "additions": 10106, "deletions": 892, "email": "kendra.marquart@harness.io"}, {"name": "Harley", "commits": 21, "additions": 2185, "deletions": 2103, "email": "l7B_kbSEQD2wjrM7PShm5w.bot-zse0s49y@service.harness.io"}, {"name": "Ravi", "commits": 14, "additions": 373, "deletions": 233, "email": "ravi.lachhman@harness.io"}, {"name": "Swarnendu Gupta", "commits": 13, "additions": 4340, "deletions": 1114, "email": "rohan.gupta@harness.io"}, {"name": "Udit Gaurav", "commits": 11, "additions": 1801, "deletions": 76, "email": "udit.gaurav@harness.io"}, {"name": "Daniel Song", "commits": 11, "additions": 606, "deletions": 55, "email": "daniel.song@harness.io"}, {"name": "Abhishek Thamman", "commits": 11, "additions": 1033, "deletions": 500, "email": "abhishek.thamman@harness.io"}, {"name": "Fernando Dourado", "commits": 10, "additions": 64, "deletions": 80, "email": "fernando.dourado@harness.io"}, {"name": "Ompragash Viswanathan", "commits": 10, "additions": 801, "deletions": 37, "email": "ompragash.viswanathan@harness.io"}, {"name": "vaibhav.ladia", "commits": 9, "additions": 26459, "deletions": 1002, "email": "vaibhav.ladia@harness.io"}, {"name": "Rohan Bhaumik", "commits": 9, "additions": 1133, "deletions": 448, "email": "rohan.bhaumik@harness.io"}, {"name": "Avni Sharma", "commits": 8, "additions": 1182, "deletions": 255, "email": "avni.sharma@harness.io"}, {"name": "Dikshant Mahawar", "commits": 8, "additions": 347, "deletions": 184, "email": "dikshant.mahawar@harness.io"}, {"name": "Ryan Taylor", "commits": 7, "additions": 1524, "deletions": 1419, "email": "ryan.taylor@harness.io"}, {"name": "Animesh Pathak", "commits": 6, "additions": 8035, "deletions": 129, "email": "animesh.pathak@harness.io"}, {"name": "Marko Milic", "commits": 6, "additions": 113, "deletions": 31, "email": "marko.milic@harness.io"}, {"name": "Ritek Rounak", "commits": 5, "additions": 19, "deletions": 37, "email": "ritek.rounak@harness.io"}, {"name": "Kiruthika Meena Ravichandran", "commits": 5, "additions": 53, "deletions": 0, "email": "meena.ravichandran@harness.io"}, {"name": "Vin\u00edcius Calasans", "commits": 4, "additions": 80, "deletions": 18, "email": "vinicius.calasans@harness.io"}, {"name": "Navneet Khandelwal", "commits": 4, "additions": 54, "deletions": 7, "email": "navneet.khandelwal@harness.io"}, {"name": "Vishisht Priyadarshi", "commits": 4, "additions": 46, "deletions": 0, "email": "vishisht.priyadarshi@harness.io"}, {"name": "Abhijeet Gupta", "commits": 4, "additions": 22, "deletions": 4, "email": "abhijeet.gupta@harness.io"}, {"name": "Dhrubajyoti Chakraborty", "commits": 4, "additions": 1301, "deletions": 23, "email": "dhrubajyoti.chakraborty@harness.io"}, {"name": "Dhiraj Chhawchharia", "commits": 4, "additions": 3464, "deletions": 576, "email": "dhiraj.chhawchharia@harness.io"}, {"name": "Rishikesh Chaudhary", "commits": 4, "additions": 36, "deletions": 1, "email": "rishikesh.chaudhary@harness.io"}, {"name": "Soumyajit Das", "commits": 4, "additions": 437, "deletions": 45, "email": "soumyajit.das@harness.io"}, {"name": "Shivam Choudhary", "commits": 4, "additions": 50, "deletions": 0, "email": "shivam.choudhary@harness.io"}, {"name": "Shyaam M", "commits": 4, "additions": 207, "deletions": 0, "email": "shyaam.m@harness.io"}, {"name": "Adarsh Kumar", "commits": 4, "additions": 1827, "deletions": 9, "email": "adarsh.kumar@harness.io"}, {"name": "Deepak Prajapati", "commits": 3, "additions": 7, "deletions": 54, "email": "deepak.prajapati@harness.io"}, {"name": "Kanumuri Jaggarao", "commits": 3, "additions": 42, "deletions": 0, "email": "kanumuri.jaggarao@harness.io"}, {"name": "Magdalena Sano", "commits": 3, "additions": 19, "deletions": 7, "email": "c_magdalena.sano@harness.io"}, {"name": "Jeremy Goodrum", "commits": 3, "additions": 9, "deletions": 9, "email": "jeremy.goodrum@harness.io"}, {"name": "codepulse", "commits": 3, "additions": 62, "deletions": 28, "email": "l7B_kbSEQD2wjrM7PShm5w.codepulse-9gcqvsbe@service.harness.io"}, {"name": "Aayush Negi", "commits": 3, "additions": 19, "deletions": 1, "email": "aayush.negi@harness.io"}, {"name": "Thrishank Mure", "commits": 3, "additions": 21, "deletions": 11, "email": "thrishank.mure@harness.io"}, {"name": "Luis Sanchez", "commits": 3, "additions": 600, "deletions": 18, "email": "emiliano.sanchez@harness.io"}, {"name": "Soumik Ghosh", "commits": 2, "additions": 667, "deletions": 4, "email": "soumik.ghosh@harness.io"}, {"name": "Dasari Kushal Venkata Sai Prasad", "commits": 2, "additions": 12, "deletions": 2, "email": "dkushal.prasad@harness.io"}, {"name": "Sayantan Mondal", "commits": 2, "additions": 39, "deletions": 12, "email": "sayantan.mondal@harness.io"}, {"name": "Guilherme Zanini", "commits": 2, "additions": 25, "deletions": 8, "email": "guilherme.zanini@harness.io"}, {"name": "Keshav Goel", "commits": 2, "additions": 12, "deletions": 0, "email": "keshav.goel@harness.io"}, {"name": "Yogesh Chauhan", "commits": 2, "additions": 80, "deletions": 116, "email": "yogesh.chauhan@harness.io"}, {"name": "Kalpit Kumawat", "commits": 2, "additions": 138, "deletions": 123, "email": "kalpit.kumawat@harness.io"}, {"name": "Basava Chandra Mulpuri", "commits": 2, "additions": 36, "deletions": 0, "email": "basavachandra.mulpuri@harness.io"}, {"name": "Keshav Bathla", "commits": 2, "additions": 80, "deletions": 13, "email": "keshav.bathla@harness.io"}, {"name": "Adithya Viswanathan", "commits": 2, "additions": 24, "deletions": 0, "email": "adithya.viswanathan@harness.io"}, {"name": "Nofar Bluestein", "commits": 2, "additions": 59, "deletions": 31, "email": "nofar.bluestein@harness.io"}, {"name": "Sundeep Attaluri", "commits": 2, "additions": 56, "deletions": 11, "email": "sundeep.attaluri@harness.io"}, {"name": "Atulraj Rajeev Ranjan Sinha", "commits": 2, "additions": 12, "deletions": 0, "email": "atulrajrajeev.ranjansinha@harness.io"}, {"name": "Vinayak Bhardwaj", "commits": 2, "additions": 431, "deletions": 128, "email": "vinayak.bhardwaj@harness.io"}, {"name": "Shovit Raj", "commits": 2, "additions": 2197, "deletions": 2107, "email": "shovit.raj@harness.io"}, {"name": "Vikram Sahu", "commits": 2, "additions": 18, "deletions": 2, "email": "vikram.sahu@harness.io"}, {"name": "Himanshu Agrawal", "commits": 2, "additions": 176, "deletions": 2, "email": "himanshu.agrawal@harness.io"}, {"name": "adithya.obilisetty", "commits": 2, "additions": 9951, "deletions": 188, "email": "adithya.obilisetty@harness.io"}, {"name": "Colin Chartier", "commits": 1, "additions": 387, "deletions": 92, "email": "colin.chartier@harness.io"}, {"name": "Tapan Karangiya", "commits": 1, "additions": 416, "deletions": 0, "email": "tapan.karangiya@harness.io"}, {"name": "Ashish Raj", "commits": 1, "additions": 46, "deletions": 26, "email": "ashish.raj@harness.io"}, {"name": "Rishabh Gupta", "commits": 1, "additions": 12, "deletions": 0, "email": "rishabh.gupta@harness.io"}, {"name": "Omprakash Kumar", "commits": 1, "additions": 6, "deletions": 0, "email": "omprakash.kumar@harness.io"}, {"name": "Tianyi Li", "commits": 1, "additions": 264, "deletions": 1, "email": "tianyi.li@harness.io"}, {"name": "L N Pasumarthy Yashaswi", "commits": 1, "additions": 78, "deletions": 19, "email": "lnpasumarthy.yashaswi@harness.io"}, {"name": "Nadia Mayor", "commits": 1, "additions": 45, "deletions": 5, "email": "nadia.mayor@harness.io"}, {"name": "Harshit Srivastava", "commits": 1, "additions": 11, "deletions": 0, "email": "harshit.srivastava@harness.io"}, {"name": "Muskan Gupta", "commits": 1, "additions": 0, "deletions": 12, "email": "muskan.gupta@harness.io"}, {"name": "Thomas Hu", "commits": 1, "additions": 1218, "deletions": 1363, "email": "tom.hu@harness.io"}, {"name": "Sarabjyot Singh", "commits": 1, "additions": 625, "deletions": 447, "email": "sarabjyot.singh@harness.io"}, {"name": "Bilal Al-Shahwany", "commits": 1, "additions": 17, "deletions": 7, "email": "bilal.al-shahwany@harness.io"}, {"name": "Shibam Dhar", "commits": 1, "additions": 2023, "deletions": 0, "email": "shibam.dhar@harness.io"}, {"name": "Mohd Faiz", "commits": 1, "additions": 1, "deletions": 1, "email": "mohd.faiz@harness.io"}, {"name": "Ishan Gude", "commits": 1, "additions": 6, "deletions": 0, "email": "ishan.gude@harness.io"}, {"name": "Bussa Aditya Naga Sai Laxman", "commits": 1, "additions": 4, "deletions": 0, "email": "bussaaditya.nagasailaxman@harness.io"}, {"name": "Vikyath Harekal", "commits": 1, "additions": 10, "deletions": 18, "email": "vikyath.harekal@harness.io"}, {"name": "Himanshu Sharma", "commits": 1, "additions": 121, "deletions": 70, "email": "himanshu.sharma@harness.io"}, {"name": "Aleksa Buha", "commits": 1, "additions": 4, "deletions": 4, "email": "aleksa.buha@harness.io"}, {"name": "Prateek Mittal", "commits": 1, "additions": 5, "deletions": 0, "email": "prateek.mittal@harness.io"}, {"name": "Hemanth Kumar Mantri", "commits": 1, "additions": 7, "deletions": 0, "email": "hemanth.mantri@harness.io"}, {"name": "Ankush Chatterjee", "commits": 1, "additions": 69, "deletions": 1, "email": "ankush.chatterjee@harness.io"}, {"name": "Tirth Gada", "commits": 1, "additions": 17, "deletions": 31, "email": "tirth.gada@harness.io"}, {"name": "Ivan Mijailovic", "commits": 1, "additions": 6, "deletions": 0, "email": "ivan.mijailovic@harness.io"}, {"name": "Vasu Aggarwal", "commits": 1, "additions": 12, "deletions": 21, "email": "vasu.aggarwal@harness.io"}, {"name": "Emmanuel Zamora", "commits": 1, "additions": 1581, "deletions": 81, "email": "emmanuel.zamora@harness.io"}, {"name": "Abhay Ganvir", "commits": 1, "additions": 210, "deletions": 10, "email": "abhay.ganvir@harness.io"}, {"name": "Mobasshir Ali", "commits": 1, "additions": 32, "deletions": 0, "email": "mobasshir.ali@harness.io"}, {"name": "Chirag S", "commits": 1, "additions": 13, "deletions": 0, "email": "chirag.s@harness.io"}, {"name": "Chandrakanth Bapanpally", "commits": 1, "additions": 7, "deletions": 0, "email": "chandrakanth.b@harness.io"}, {"name": "harness-ai-cosmos", "commits": 1, "additions": 0, "deletions": 4, "email": "l7B_kbSEQD2wjrM7PShm5w.harnessaicosmos-wsv49r2v@service.harness.io"}, {"name": "Nicholas Alteen", "commits": 1, "additions": 5, "deletions": 2, "email": "nicholas.alteen@harness.io"}, {"name": "Gaston Thea", "commits": 1, "additions": 0, "deletions": 0, "email": "gaston.thea@harness.io"}, {"name": "Rahul Pal", "commits": 1, "additions": 42, "deletions": 4, "email": "rahul.pal@harness.io"}, {"name": "Akshit Agrawal", "commits": 1, "additions": 142, "deletions": 40, "email": "akshit.agrawal@harness.io"}, {"name": "Naman Talaycha", "commits": 1, "additions": 6, "deletions": 0, "email": "naman.talaycha@harness.io"}, {"name": "Eppalapalli Abhipranav", "commits": 1, "additions": 3, "deletions": 3, "email": "eppalapalli.abhipranav@harness.io"}, {"name": "Chitraksh Sureka", "commits": 1, "additions": 34, "deletions": 5, "email": "chitraksh.sureka@harness.io"}, {"name": "Gargi -", "commits": 1, "additions": 30, "deletions": 5, "email": "gargi@harness.io"}], "pr_cr_summary": {"pr": 1727, "cr": 1012, "cr_numbered": 849, "cr_bulk": 163, "other": 67, "total_commits": 2806}, "pr_cr_leaderboard": [{"name": "richard.black", "total": 276, "pr": 86, "cr": 141, "other": 49, "pr_add": 51892, "pr_del": 16258, "cr_add": 1171136, "cr_del": 3626, "other_add": 49693, "other_del": 2397}, {"name": "smriti.satyanarayana", "total": 269, "pr": 92, "cr": 177, "other": 0, "pr_add": 15406, "pr_del": 9567, "cr_add": 23606, "cr_del": 13085, "other_add": 0, "other_del": 0}, {"name": "Austin Lai", "total": 261, "pr": 130, "cr": 116, "other": 15, "pr_add": 71178, "pr_del": 55116, "cr_add": 13693, "cr_del": 2653, "other_add": 628, "other_del": 279}, {"name": "Krishnamoorthy Hegde", "total": 251, "pr": 159, "cr": 92, "other": 0, "pr_add": 62251, "pr_del": 66751, "cr_add": 105324, "cr_del": 9472, "other_add": 0, "other_del": 0}, {"name": "Abhijeet Sharma", "total": 242, "pr": 218, "cr": 24, "other": 0, "pr_add": 22120, "pr_del": 13574, "cr_add": 3617, "cr_del": 525, "other_add": 0, "other_del": 0}, {"name": "Vishal Vishwaroop", "total": 170, "pr": 101, "cr": 69, "other": 0, "pr_add": 26402, "pr_del": 23110, "cr_add": 21945, "cr_del": 7145, "other_add": 0, "other_del": 0}, {"name": "Amrutha Bhat", "total": 164, "pr": 120, "cr": 44, "other": 0, "pr_add": 51676, "pr_del": 66226, "cr_add": 14320, "cr_del": 5559, "other_add": 0, "other_del": 0}, {"name": "Deena Kiran MK", "total": 137, "pr": 125, "cr": 12, "other": 0, "pr_add": 22562, "pr_del": 11402, "cr_add": 1305, "cr_del": 660, "other_add": 0, "other_del": 0}, {"name": "Arpit Agrawal", "total": 90, "pr": 84, "cr": 6, "other": 0, "pr_add": 39218, "pr_del": 30957, "cr_add": 314, "cr_del": 93, "other_add": 0, "other_del": 0}, {"name": "Ashutosh Bhadauriya", "total": 72, "pr": 67, "cr": 5, "other": 0, "pr_add": 69848, "pr_del": 99439, "cr_add": 674, "cr_del": 271, "other_add": 0, "other_del": 0}, {"name": "Divya Shree H S", "total": 71, "pr": 65, "cr": 6, "other": 0, "pr_add": 10671, "pr_del": 9061, "cr_add": 607, "cr_del": 419, "other_add": 0, "other_del": 0}, {"name": "Anubhuti Khare", "total": 66, "pr": 55, "cr": 11, "other": 0, "pr_add": 63250, "pr_del": 31788, "cr_add": 36375, "cr_del": 394, "other_add": 0, "other_del": 0}, {"name": "harness-fme-cosmos", "total": 65, "pr": 65, "cr": 0, "other": 0, "pr_add": 9054, "pr_del": 10841, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Aayushi Sinha", "total": 63, "pr": 0, "cr": 63, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 3089, "cr_del": 1689, "other_add": 0, "other_del": 0}, {"name": "ambuj.lal", "total": 60, "pr": 0, "cr": 60, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 3907, "cr_del": 1770, "other_add": 0, "other_del": 0}, {"name": "sayanta.banerjee", "total": 60, "pr": 14, "cr": 46, "other": 0, "pr_add": 12450, "pr_del": 7816, "cr_add": 53595, "cr_del": 25447, "other_add": 0, "other_del": 0}, {"name": "Sinchana V", "total": 45, "pr": 0, "cr": 45, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 8874, "cr_del": 3603, "other_add": 0, "other_del": 0}, {"name": "Ashok Nayak", "total": 38, "pr": 34, "cr": 4, "other": 0, "pr_add": 7785, "pr_del": 2949, "cr_add": 1134, "cr_del": 216, "other_add": 0, "other_del": 0}, {"name": "Satyam Kumar Thakur", "total": 36, "pr": 34, "cr": 2, "other": 0, "pr_add": 23433, "pr_del": 13868, "cr_add": 21968, "cr_del": 52, "other_add": 0, "other_del": 0}, {"name": "aswin.animon", "total": 35, "pr": 0, "cr": 35, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 5073, "cr_del": 2291, "other_add": 0, "other_del": 0}, {"name": "kendra.marquart", "total": 27, "pr": 3, "cr": 24, "other": 0, "pr_add": 136, "pr_del": 8, "cr_add": 9970, "cr_del": 884, "other_add": 0, "other_del": 0}, {"name": "Harley", "total": 21, "pr": 21, "cr": 0, "other": 0, "pr_add": 2185, "pr_del": 2103, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ravi", "total": 14, "pr": 3, "cr": 11, "other": 0, "pr_add": 169, "pr_del": 69, "cr_add": 204, "cr_del": 164, "other_add": 0, "other_del": 0}, {"name": "Swarnendu Gupta", "total": 13, "pr": 13, "cr": 0, "other": 0, "pr_add": 4340, "pr_del": 1114, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Udit Gaurav", "total": 11, "pr": 11, "cr": 0, "other": 0, "pr_add": 1801, "pr_del": 76, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Daniel Song", "total": 11, "pr": 10, "cr": 1, "other": 0, "pr_add": 601, "pr_del": 50, "cr_add": 5, "cr_del": 5, "other_add": 0, "other_del": 0}, {"name": "Abhishek Thamman", "total": 11, "pr": 11, "cr": 0, "other": 0, "pr_add": 1033, "pr_del": 500, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Fernando Dourado", "total": 10, "pr": 10, "cr": 0, "other": 0, "pr_add": 64, "pr_del": 80, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ompragash Viswanathan", "total": 10, "pr": 10, "cr": 0, "other": 0, "pr_add": 801, "pr_del": 37, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "vaibhav.ladia", "total": 9, "pr": 0, "cr": 9, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 26459, "cr_del": 1002, "other_add": 0, "other_del": 0}, {"name": "Rohan Bhaumik", "total": 9, "pr": 9, "cr": 0, "other": 0, "pr_add": 1133, "pr_del": 448, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Avni Sharma", "total": 8, "pr": 7, "cr": 1, "other": 0, "pr_add": 950, "pr_del": 168, "cr_add": 232, "cr_del": 87, "other_add": 0, "other_del": 0}, {"name": "Dikshant Mahawar", "total": 8, "pr": 6, "cr": 2, "other": 0, "pr_add": 269, "pr_del": 72, "cr_add": 78, "cr_del": 112, "other_add": 0, "other_del": 0}, {"name": "Ryan Taylor", "total": 7, "pr": 7, "cr": 0, "other": 0, "pr_add": 1524, "pr_del": 1419, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Animesh Pathak", "total": 6, "pr": 5, "cr": 1, "other": 0, "pr_add": 780, "pr_del": 123, "cr_add": 7255, "cr_del": 6, "other_add": 0, "other_del": 0}, {"name": "Marko Milic", "total": 6, "pr": 6, "cr": 0, "other": 0, "pr_add": 113, "pr_del": 31, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ritek Rounak", "total": 5, "pr": 5, "cr": 0, "other": 0, "pr_add": 19, "pr_del": 37, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Kiruthika Meena Ravichandran", "total": 5, "pr": 5, "cr": 0, "other": 0, "pr_add": 53, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Vin\u00edcius Calasans", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 80, "pr_del": 18, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Navneet Khandelwal", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 54, "pr_del": 7, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Vishisht Priyadarshi", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 46, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Abhijeet Gupta", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 22, "pr_del": 4, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Dhrubajyoti Chakraborty", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 1301, "pr_del": 23, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Dhiraj Chhawchharia", "total": 4, "pr": 3, "cr": 1, "other": 0, "pr_add": 3456, "pr_del": 565, "cr_add": 8, "cr_del": 11, "other_add": 0, "other_del": 0}, {"name": "Rishikesh Chaudhary", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 36, "pr_del": 1, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Soumyajit Das", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 437, "pr_del": 45, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Shivam Choudhary", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 50, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Shyaam M", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 207, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Adarsh Kumar", "total": 4, "pr": 4, "cr": 0, "other": 0, "pr_add": 1827, "pr_del": 9, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Deepak Prajapati", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 7, "pr_del": 54, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Kanumuri Jaggarao", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 42, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Magdalena Sano", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 19, "pr_del": 7, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Jeremy Goodrum", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 9, "pr_del": 9, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "codepulse", "total": 3, "pr": 2, "cr": 0, "other": 1, "pr_add": 61, "pr_del": 27, "cr_add": 0, "cr_del": 0, "other_add": 1, "other_del": 1}, {"name": "Aayush Negi", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 19, "pr_del": 1, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Thrishank Mure", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 21, "pr_del": 11, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Luis Sanchez", "total": 3, "pr": 3, "cr": 0, "other": 0, "pr_add": 600, "pr_del": 18, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Soumik Ghosh", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 667, "pr_del": 4, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Dasari Kushal Venkata Sai Prasad", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 12, "pr_del": 2, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Sayantan Mondal", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 39, "pr_del": 12, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Guilherme Zanini", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 25, "pr_del": 8, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Keshav Goel", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 12, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Yogesh Chauhan", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 80, "pr_del": 116, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Kalpit Kumawat", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 138, "pr_del": 123, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Basava Chandra Mulpuri", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 36, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Keshav Bathla", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 80, "pr_del": 13, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Adithya Viswanathan", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 24, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Nofar Bluestein", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 59, "pr_del": 31, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Sundeep Attaluri", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 56, "pr_del": 11, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Atulraj Rajeev Ranjan Sinha", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 12, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Vinayak Bhardwaj", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 431, "pr_del": 128, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Himanshu Agrawal", "total": 2, "pr": 2, "cr": 0, "other": 0, "pr_add": 176, "pr_del": 2, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Shovit Raj", "total": 2, "pr": 0, "cr": 2, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 2197, "cr_del": 2107, "other_add": 0, "other_del": 0}, {"name": "adithya.obilisetty", "total": 2, "pr": 0, "cr": 2, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 9951, "cr_del": 188, "other_add": 0, "other_del": 0}, {"name": "Vikram Sahu", "total": 2, "pr": 0, "cr": 0, "other": 2, "pr_add": 0, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 18, "other_del": 2}, {"name": "Colin Chartier", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 387, "pr_del": 92, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Tapan Karangiya", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 416, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ashish Raj", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 46, "pr_del": 26, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Rishabh Gupta", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 12, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Omprakash Kumar", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 6, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Tianyi Li", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 264, "pr_del": 1, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "L N Pasumarthy Yashaswi", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 78, "pr_del": 19, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Nadia Mayor", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 45, "pr_del": 5, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Harshit Srivastava", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 11, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Muskan Gupta", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 0, "pr_del": 12, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Thomas Hu", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 1218, "pr_del": 1363, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Sarabjyot Singh", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 625, "pr_del": 447, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Bilal Al-Shahwany", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 17, "pr_del": 7, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Shibam Dhar", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 2023, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Mohd Faiz", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 1, "pr_del": 1, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ishan Gude", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 6, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Bussa Aditya Naga Sai Laxman", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 4, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Vikyath Harekal", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 10, "pr_del": 18, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Himanshu Sharma", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 121, "pr_del": 70, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Aleksa Buha", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 4, "pr_del": 4, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Prateek Mittal", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 5, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Hemanth Kumar Mantri", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 7, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ankush Chatterjee", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 69, "pr_del": 1, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Tirth Gada", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 17, "pr_del": 31, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Ivan Mijailovic", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 6, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Vasu Aggarwal", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 12, "pr_del": 21, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Emmanuel Zamora", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 1581, "pr_del": 81, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Abhay Ganvir", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 210, "pr_del": 10, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Mobasshir Ali", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 32, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Chirag S", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 13, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Chandrakanth Bapanpally", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 7, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "harness-ai-cosmos", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 0, "pr_del": 4, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Nicholas Alteen", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 5, "pr_del": 2, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Gaston Thea", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 0, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Rahul Pal", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 42, "pr_del": 4, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Akshit Agrawal", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 142, "pr_del": 40, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Naman Talaycha", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 6, "pr_del": 0, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Eppalapalli Abhipranav", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 3, "pr_del": 3, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Chitraksh Sureka", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 34, "pr_del": 5, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}, {"name": "Gargi -", "total": 1, "pr": 1, "cr": 0, "other": 0, "pr_add": 30, "pr_del": 5, "cr_add": 0, "cr_del": 0, "other_add": 0, "other_del": 0}], "pr_cr_recent": [{"kind": "PR", "number": 1983, "title": "feat: [HDH-3271]: Add CD Helm step in Artifacts docs", "author": "Deena Kiran MK", "email": "deena.mk@harness.io", "date": "2026-12-29T04:13:04+00:00", "day": "2026-12-29", "additions": 10, "deletions": 0, "gh_number": 1839}, {"kind": "CR", "number": 9, "title": "One More", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-29T00:27:03+00:00", "day": "2026-12-29", "additions": 13, "deletions": 6, "gh_number": null}, {"kind": "CR", "number": 4, "title": "HDH-955", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-29T00:22:58+00:00", "day": "2026-12-29", "additions": 12, "deletions": 5, "gh_number": null}, {"kind": "CR", "number": 11, "title": "HDH-955", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-29T00:21:27+00:00", "day": "2026-12-29", "additions": 10, "deletions": 2, "gh_number": null}, {"kind": "PR", "number": 1893, "title": "chore: [HDH-3166]: Replace Data Hub documentation, add WHN Experimentation section, and cleanup links in FME New Experience", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-28T20:36:17+00:00", "day": "2026-12-28", "additions": 2619, "deletions": 2201, "gh_number": 1750}, {"kind": "PR", "number": 2045, "title": "chore: [V3-2]: Document MCP server updates for FME and Harness Platform", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-28T20:29:03+00:00", "day": "2026-12-28", "additions": 32, "deletions": 2, "gh_number": 1901}, {"kind": "PR", "number": 1954, "title": "chore: [HDH-3288]: Maintain Harness Cloud Operations documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T19:47:12+00:00", "day": "2026-12-28", "additions": 4, "deletions": 4, "gh_number": 1811}, {"kind": "PR", "number": 1992, "title": "chore: [HDH-3149]: Remove screenshots in the FME documentation", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-28T19:45:21+00:00", "day": "2026-12-28", "additions": 0, "deletions": 0, "gh_number": 1848}, {"kind": "CR", "number": 53, "title": "Dec 28 CI Tidbits", "author": "Ravi", "email": "ravi.lachhman@harness.io", "date": "2026-12-28T16:51:31+00:00", "day": "2026-12-28", "additions": 13, "deletions": 17, "gh_number": null}, {"kind": "PR", "number": 2040, "title": "chore: [HDH-2681]: Replace RT 3.0 selector pages with verified 3.0 content", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T10:46:44+00:00", "day": "2026-12-28", "additions": 574, "deletions": 110, "gh_number": 1896}, {"kind": "PR", "number": 2018, "title": "chore: [SEI-19497]: Document category-level query variables for Studio dashboards", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T10:36:21+00:00", "day": "2026-12-28", "additions": 176, "deletions": 0, "gh_number": 1872}, {"kind": "PR", "number": 2024, "title": "chore: [HDH-746]: Fix secret expression syntax", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T10:23:48+00:00", "day": "2026-12-28", "additions": 1, "deletions": 1, "gh_number": 1880}, {"kind": "PR", "number": 2026, "title": "chore: [HDH-597]: Add custom certificate scaling guidance", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T10:22:58+00:00", "day": "2026-12-28", "additions": 15, "deletions": 0, "gh_number": 1877}, {"kind": "CR", "number": 73, "title": "feat: [HDH-3263]: Add CloudWatch alarm behavior to ASG step references", "author": "Vishal Vishwaroop", "email": "vishal.vishwaroop@harness.io", "date": "2026-12-28T10:14:14+00:00", "day": "2026-12-28", "additions": 28, "deletions": 0, "gh_number": null}, {"kind": "PR", "number": 1563, "title": "chore: [HDH-1923]: Document CDK context variables and context files", "author": "Anubhuti Khare", "email": "anubhuti.khare@harness.io", "date": "2026-12-28T09:50:18+00:00", "day": "2026-12-28", "additions": 299, "deletions": 4, "gh_number": 1451}, {"kind": "PR", "number": 1685, "title": "chore: [HDH-2664]: Document dashboard data exports", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T09:34:41+00:00", "day": "2026-12-28", "additions": 339, "deletions": 45, "gh_number": 1560}, {"kind": "PR", "number": 1931, "title": "chore: [HDH-3147]: HDH-3147-UTC-time-for-automated drift checks", "author": "Anubhuti Khare", "email": "anubhuti.khare@harness.io", "date": "2026-12-28T09:25:48+00:00", "day": "2026-12-28", "additions": 335, "deletions": 201, "gh_number": 1788}, {"kind": "PR", "number": 2034, "title": "chore: [HDH-3169]: Maintain Artifact Registry documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T09:23:21+00:00", "day": "2026-12-28", "additions": 17, "deletions": 17, "gh_number": 1888}, {"kind": "CR", "number": 272, "title": "feat: [HDH-3263]: Add ASG CloudWatch alarms and related features to CD release notes", "author": "Vishal Vishwaroop", "email": "vishal.vishwaroop@harness.io", "date": "2026-12-28T09:16:21+00:00", "day": "2026-12-28", "additions": 8, "deletions": 2, "gh_number": null}, {"kind": "PR", "number": 2019, "title": "chore: [HDH-3169]: Maintain Artifact Registry documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T08:52:48+00:00", "day": "2026-12-28", "additions": 5, "deletions": 5, "gh_number": 1875}, {"kind": "PR", "number": 2017, "title": "chore: [HDH-3082]: Remove Tango guides from Resilience Testing pages", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T08:13:02+00:00", "day": "2026-12-28", "additions": 0, "deletions": 32, "gh_number": 1874}, {"kind": "PR", "number": 2016, "title": "chore: [HDH-2816]: Remove hand-written feature flag key from Clean up experiment resources", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T08:12:44+00:00", "day": "2026-12-28", "additions": 1, "deletions": 1, "gh_number": 1873}, {"kind": "PR", "number": 2015, "title": "chore: [HDH-3320]: Remove broken anchor from the shared Redis authentication snippet", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T08:12:29+00:00", "day": "2026-12-28", "additions": 1, "deletions": 1, "gh_number": 1871}, {"kind": "PR", "number": 2014, "title": "chore: [HDH-3196]: Document Load Testing enablement on SMP", "author": "Ashutosh Bhadauriya", "email": "ashutosh.bhadauriya@harness.io", "date": "2026-12-28T08:12:09+00:00", "day": "2026-12-28", "additions": 165, "deletions": 0, "gh_number": 1870}, {"kind": "PR", "number": 1855, "title": "chore: [HDH-3185]: Maintain Cross-module FAQs documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T08:04:11+00:00", "day": "2026-12-28", "additions": 141, "deletions": 187, "gh_number": 1713}, {"kind": "CR", "number": 15, "title": "Update video", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T07:50:49+00:00", "day": "2026-12-28", "additions": 1, "deletions": 3, "gh_number": null}, {"kind": "PR", "number": 1968, "title": "chore: [HDH-3299]: Repair verified documentation links", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T07:43:01+00:00", "day": "2026-12-28", "additions": 0, "deletions": 0, "gh_number": 1825}, {"kind": "PR", "number": 1960, "title": "chore: [HDH-3288]: Maintain Release Orchestration documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T07:42:43+00:00", "day": "2026-12-28", "additions": 6, "deletions": 6, "gh_number": 1816}, {"kind": "PR", "number": 1962, "title": "chore: [HDH-3288]: Maintain SAST and SCA documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T07:42:01+00:00", "day": "2026-12-28", "additions": 32, "deletions": 32, "gh_number": 1819}, {"kind": "PR", "number": 1964, "title": "chore: [HDH-3288]: Maintain Software Engineering Insights documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T06:57:29+00:00", "day": "2026-12-28", "additions": 7, "deletions": 7, "gh_number": null}, {"kind": "PR", "number": 1961, "title": "chore: [HDH-3288]: Maintain Resilience Testing documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T06:57:02+00:00", "day": "2026-12-28", "additions": 43, "deletions": 43, "gh_number": 1818}, {"kind": "PR", "number": 1845, "title": "chore: [HDH-3185]: Maintain Resilience Testing documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T06:55:51+00:00", "day": "2026-12-28", "additions": 67, "deletions": 67, "gh_number": 1703}, {"kind": "PR", "number": 1826, "title": "chore: [HDH-3185]: Maintain AI DLC Insights documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T06:55:12+00:00", "day": "2026-12-28", "additions": 529, "deletions": 529, "gh_number": 1684}, {"kind": "PR", "number": 1986, "title": "chore: [CCM-39005]: Add Cloud Cost Management to SMP 0.50.0 release notes", "author": "Arpit Agrawal", "email": "arpit.agrawal@harness.io", "date": "2026-12-28T06:43:38+00:00", "day": "2026-12-28", "additions": 20, "deletions": 1, "gh_number": 1842}, {"kind": "PR", "number": 1957, "title": "chore: [HDH-3288]: Maintain Infrastructure as Code Management documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-28T06:26:19+00:00", "day": "2026-12-28", "additions": 11, "deletions": 11, "gh_number": 1814}, {"kind": "CR", "number": 270, "title": "Platform: align feature change notices with Delegate format", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T05:13:49+00:00", "day": "2026-12-28", "additions": 6, "deletions": 6, "gh_number": null}, {"kind": "CR", "number": 269, "title": "Platform: extend Legacy Dashboards support to January 31, 2027", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-28T05:09:27+00:00", "day": "2026-12-28", "additions": 16, "deletions": 9, "gh_number": null}, {"kind": "CR", "number": 268, "title": "Update Delegate CVE entries", "author": "Krishnamoorthy Hegde", "email": "krishnamoorthy.hegde@harness.io", "date": "2026-12-28T04:56:17+00:00", "day": "2026-12-28", "additions": 9, "deletions": 8, "gh_number": null}, {"kind": "PR", "number": 1950, "title": "chore: [HDH-3288]: Maintain Code Repository documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-24T14:47:23+00:00", "day": "2026-12-24", "additions": 2, "deletions": 2, "gh_number": 1807}, {"kind": "CR", "number": 14, "title": "Improve Builds New Experience landing page", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T14:41:49+00:00", "day": "2026-12-24", "additions": 6, "deletions": 9, "gh_number": null}, {"kind": "CR", "number": 59, "title": "Improve Continuous Integration landing page", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T14:37:19+00:00", "day": "2026-12-24", "additions": 4, "deletions": 9, "gh_number": null}, {"kind": "CR", "number": 267, "title": "Consolidate same month release notes", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T10:16:06+00:00", "day": "2026-12-24", "additions": 0, "deletions": 8, "gh_number": null}, {"kind": "CR", "number": 266, "title": "Stop reflecting date on left hand of centre of page", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T09:57:57+00:00", "day": "2026-12-24", "additions": 1, "deletions": 1, "gh_number": null}, {"kind": "CR", "number": 265, "title": "Stop reflecting date on left hand of centre of page", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T09:56:51+00:00", "day": "2026-12-24", "additions": 1, "deletions": 1, "gh_number": null}, {"kind": "CR", "number": 264, "title": "CI release notes: Hide timeline dates", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T09:37:32+00:00", "day": "2026-12-24", "additions": 3, "deletions": 3, "gh_number": null}, {"kind": "CR", "number": 116, "title": "Log streaming: Add NEW page tag", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T09:05:52+00:00", "day": "2026-12-24", "additions": 25, "deletions": 16, "gh_number": null}, {"kind": "CR", "number": 263, "title": "CI older releases: Match 2025 and 2024 heading sizes", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T07:51:56+00:00", "day": "2026-12-24", "additions": 121, "deletions": 131, "gh_number": null}, {"kind": "CR", "number": 262, "title": "Align older Platform release heading styles", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T07:04:57+00:00", "day": "2026-12-24", "additions": 117, "deletions": 118, "gh_number": null}, {"kind": "CR", "number": 261, "title": "Enhance CI release notes", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T06:19:57+00:00", "day": "2026-12-24", "additions": 1322, "deletions": 1343, "gh_number": null}, {"kind": "CR", "number": 260, "title": "Enhance release notes", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-24T06:09:42+00:00", "day": "2026-12-24", "additions": 973, "deletions": 1006, "gh_number": null}, {"kind": "PR", "number": 1856, "title": "chore: [HDH-3129]: Editorial pass on wording, grammar, and punctuation", "author": "Deena Kiran MK", "email": "deena.mk@harness.io", "date": "2026-12-24T06:00:24+00:00", "day": "2026-12-24", "additions": 366, "deletions": 356, "gh_number": 1714}, {"kind": "PR", "number": 1940, "title": "chore: [HDH-3276]: Updated the registries documentation to match the current UI, including revised setup steps and field names", "author": "Deena Kiran MK", "email": "deena.mk@harness.io", "date": "2026-12-24T05:59:46+00:00", "day": "2026-12-24", "additions": 68, "deletions": 66, "gh_number": 1797}, {"kind": "PR", "number": 1638, "title": "feat: [CHAOS-14529]: Document the Skip TLS Certificate Verification option for load tests", "author": "Udit Gaurav", "email": "udit.gaurav@harness.io", "date": "2026-12-24T05:11:01+00:00", "day": "2026-12-24", "additions": 13, "deletions": 5, "gh_number": 1527}, {"kind": "PR", "number": 1885, "title": "chore: [IR-3111]: Rotation-Level Escalation Targeting for AI SRE", "author": "Divya Shree H S", "email": "divyashree.hs@harness.io", "date": "2026-12-24T05:07:37+00:00", "day": "2026-12-24", "additions": 28, "deletions": 4, "gh_number": 1742}, {"kind": "PR", "number": 1994, "title": "chore: [PRODEDU-2007]: FIxed two PNG collisions and odd table editor centers", "author": "Ravi", "email": "ravi.lachhman@harness.io", "date": "2026-12-23T23:46:20+00:00", "day": "2026-12-23", "additions": 28, "deletions": 66, "gh_number": 1850}, {"kind": "PR", "number": 1991, "title": "chore: [PRODEDU-2006]: Added Agent SVGs and removed uppercase file collision in assets foler for Univ", "author": "Ravi", "email": "ravi.lachhman@harness.io", "date": "2026-12-23T23:01:03+00:00", "day": "2026-12-23", "additions": 114, "deletions": 3, "gh_number": 1847}, {"kind": "PR", "number": 1085, "title": "chore: [ticket-id]: Add dart sdk and providers doc", "author": "Emmanuel Zamora", "email": "emmanuel.zamora@harness.io", "date": "2026-12-23T22:38:10+00:00", "day": "2026-12-23", "additions": 1581, "deletions": 81, "gh_number": 992}, {"kind": "PR", "number": 1706, "title": "chore: [CI-26599]: Add CI workload identity page and JFrog OIDC image pull docs", "author": "Abhay Ganvir", "email": "abhay.ganvir@harness.io", "date": "2026-12-23T21:58:59+00:00", "day": "2026-12-23", "additions": 210, "deletions": 10, "gh_number": 1582}, {"kind": "PR", "number": 1990, "title": "chore: [HDH-3327]: Add versioning information inside SDK image tiles", "author": "Austin Lai", "email": "austin.lai@harness.io", "date": "2026-12-23T21:23:02+00:00", "day": "2026-12-23", "additions": 12, "deletions": 84, "gh_number": 1846}, {"kind": "CR", "number": 50, "title": "Adding new agent certifications", "author": "kendra.marquart", "email": "kendra.marquart@harness.io", "date": "2026-12-23T19:06:13+00:00", "day": "2026-12-23", "additions": 530, "deletions": 550, "gh_number": null}, {"kind": "PR", "number": 1985, "title": "chore: [ticket-id]: Clarify CI VM Runner support and migration to Delegate 3.0", "author": "Ompragash Viswanathan", "email": "ompragash.viswanathan@harness.io", "date": "2026-12-23T18:13:47+00:00", "day": "2026-12-23", "additions": 66, "deletions": 6, "gh_number": 1841}, {"kind": "PR", "number": 1987, "title": "chore: [ticket-id]: fix IDP README YAML front matter", "author": "Harley", "email": "l7B_kbSEQD2wjrM7PShm5w.bot-zse0s49y@service.harness.io", "date": "2026-12-23T14:45:29+00:00", "day": "2026-12-23", "additions": 1, "deletions": 1, "gh_number": 1843}, {"kind": "PR", "number": 1626, "title": "feat: [HDH-2985]: Add log streaming guide", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-23T14:44:13+00:00", "day": "2026-12-23", "additions": 308, "deletions": 0, "gh_number": 1516}, {"kind": "PR", "number": 1979, "title": "chore: [NOTES-1]: add CCM release notes for 1.114", "author": "Arpit Agrawal", "email": "arpit.agrawal@harness.io", "date": "2026-12-23T14:13:10+00:00", "day": "2026-12-23", "additions": 26, "deletions": 0, "gh_number": 1835}, {"kind": "CR", "number": 10, "title": "CDS-138131: Document default Harness image connector setup for harnesssecure in FIPS installs", "author": "Vishal Vishwaroop", "email": "vishal.vishwaroop@harness.io", "date": "2026-12-23T12:01:32+00:00", "day": "2026-12-23", "additions": 35, "deletions": 18, "gh_number": null}, {"kind": "CR", "number": 182, "title": "Remove Beta flag block and access request hint from AI Red Teaming Overview", "author": "Sinchana V", "email": "sinchana.v@harness.io", "date": "2026-12-23T11:58:35+00:00", "day": "2026-12-23", "additions": 0, "deletions": 26, "gh_number": null}, {"kind": "CR", "number": 54, "title": "Fix New Experience landing page card layouts", "author": "Vishal Vishwaroop", "email": "vishal.vishwaroop@harness.io", "date": "2026-12-23T11:41:24+00:00", "day": "2026-12-23", "additions": 11, "deletions": 21, "gh_number": null}, {"kind": "CR", "number": 71, "title": "revert: [CDS-135034]: Revert syncChildApps documentation merge", "author": "Krishnamoorthy Hegde", "email": "krishnamoorthy.hegde@harness.io", "date": "2026-12-23T11:18:09+00:00", "day": "2026-12-23", "additions": 6, "deletions": 185, "gh_number": null}, {"kind": "CR", "number": 59, "title": "feat: [CDS-135034]: Document syncChildApps for the GitOps Sync step", "author": "Krishnamoorthy Hegde", "email": "krishnamoorthy.hegde@harness.io", "date": "2026-12-23T10:48:55+00:00", "day": "2026-12-23", "additions": 243, "deletions": 76, "gh_number": null}, {"kind": "CR", "number": 181, "title": "Add BETA text to AI Red Teaming title", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-23T10:29:04+00:00", "day": "2026-12-23", "additions": 1, "deletions": 1, "gh_number": null}, {"kind": "CR", "number": 180, "title": "Use green Beta badge for AI Red Teaming", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-23T09:48:46+00:00", "day": "2026-12-23", "additions": 2, "deletions": 2, "gh_number": null}, {"kind": "CR", "number": 179, "title": "Move AI Red Teaming Beta label to section title", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-23T09:39:17+00:00", "day": "2026-12-23", "additions": 2, "deletions": 5, "gh_number": null}, {"kind": "CR", "number": 178, "title": "Show AIRT Beta feature flag only on Overview", "author": "Sinchana V", "email": "sinchana.v@harness.io", "date": "2026-12-23T09:15:03+00:00", "day": "2026-12-23", "additions": 8, "deletions": 218, "gh_number": null}, {"kind": "CR", "number": 177, "title": "Feature Flag Beta in AIRT", "author": "Sinchana V", "email": "sinchana.v@harness.io", "date": "2026-12-23T08:19:58+00:00", "day": "2026-12-23", "additions": 29, "deletions": 29, "gh_number": null}, {"kind": "CR", "number": 137, "title": "AI Red Teaming", "author": "Sinchana V", "email": "sinchana.v@harness.io", "date": "2026-12-23T07:56:29+00:00", "day": "2026-12-23", "additions": 3624, "deletions": 6, "gh_number": null}, {"kind": "CR", "number": 170, "title": "HDH-3224: Move Evidence to its own tab on Manage Issues", "author": "Sinchana V", "email": "sinchana.v@harness.io", "date": "2026-12-23T07:38:44+00:00", "day": "2026-12-23", "additions": 11, "deletions": 7, "gh_number": null}, {"kind": "PR", "number": 1951, "title": "chore: [HDH-3288]: Maintain Database DevOps documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-23T07:18:47+00:00", "day": "2026-12-23", "additions": 2, "deletions": 2, "gh_number": 1808}, {"kind": "CR", "number": 115, "title": "Revamp Governance section", "author": "smriti.satyanarayana", "email": "smriti.satyanarayana@harness.io", "date": "2026-12-23T06:56:14+00:00", "day": "2026-12-23", "additions": 129, "deletions": 139, "gh_number": null}, {"kind": "PR", "number": 1973, "title": "chore: [HDH-3308]: Correct and standardize STO page descriptions", "author": "sayanta.banerjee", "email": "sayanta.banerjee@harness.io", "date": "2026-12-23T05:16:43+00:00", "day": "2026-12-23", "additions": 129, "deletions": 157, "gh_number": 1829}, {"kind": "PR", "number": 1963, "title": "chore: [HDH-3288]: Maintain Self-Managed Enterprise Edition documentation", "author": "harness-fme-cosmos", "email": "l7B_kbSEQD2wjrM7PShm5w.harnessfmecosmos-rqrthyvx@service.harness.io", "date": "2026-12-23T05:01:19+00:00", "day": "2026-12-23", "additions": 38, "deletions": 38, "gh_number": 1820}], "excluded_count": 843, "excluded_identities": ["Addison Schultz", "Chloe Fernandes", "Dave Askin", "Iain Kettles", "John Cashman", "Taran Vohra", "Zeno", "github-actions[bot]", "taranvohra"], "contributor_weekly": {"richard.black": [{"week": "2026-08-24", "commits": 77}, {"week": "2026-08-31", "commits": 53}, {"week": "2026-09-07", "commits": 25}, {"week": "2026-09-14", "commits": 8}, {"week": "2026-09-21", "commits": 18}, {"week": "2026-09-28", "commits": 5}, {"week": "2026-10-05", "commits": 8}, {"week": "2026-10-12", "commits": 4}, {"week": "2026-10-19", "commits": 5}, {"week": "2026-10-26", "commits": 16}, {"week": "2026-11-02", "commits": 10}, {"week": "2026-11-09", "commits": 6}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 2}, {"week": "2026-11-30", "commits": 6}, {"week": "2026-12-07", "commits": 19}, {"week": "2026-12-14", "commits": 11}], "Austin Lai": [{"week": "2026-08-24", "commits": 2}, {"week": "2026-08-31", "commits": 2}, {"week": "2026-09-07", "commits": 9}, {"week": "2026-09-14", "commits": 18}, {"week": "2026-09-21", "commits": 17}, {"week": "2026-09-28", "commits": 18}, {"week": "2026-10-05", "commits": 38}, {"week": "2026-10-12", "commits": 11}, {"week": "2026-10-19", "commits": 7}, {"week": "2026-10-26", "commits": 29}, {"week": "2026-11-02", "commits": 8}, {"week": "2026-11-09", "commits": 16}, {"week": "2026-11-16", "commits": 28}, {"week": "2026-11-23", "commits": 4}, {"week": "2026-11-30", "commits": 13}, {"week": "2026-12-07", "commits": 16}, {"week": "2026-12-14", "commits": 8}, {"week": "2026-12-21", "commits": 10}, {"week": "2026-12-28", "commits": 7}], "Krishnamoorthy Hegde": [{"week": "2026-08-31", "commits": 13}, {"week": "2026-09-07", "commits": 29}, {"week": "2026-09-14", "commits": 6}, {"week": "2026-09-21", "commits": 15}, {"week": "2026-09-28", "commits": 20}, {"week": "2026-10-05", "commits": 14}, {"week": "2026-10-12", "commits": 10}, {"week": "2026-10-19", "commits": 18}, {"week": "2026-10-26", "commits": 20}, {"week": "2026-11-02", "commits": 18}, {"week": "2026-11-09", "commits": 12}, {"week": "2026-11-16", "commits": 14}, {"week": "2026-11-23", "commits": 17}, {"week": "2026-11-30", "commits": 17}, {"week": "2026-12-07", "commits": 15}, {"week": "2026-12-14", "commits": 8}, {"week": "2026-12-21", "commits": 4}, {"week": "2026-12-28", "commits": 1}], "smriti.satyanarayana": [{"week": "2026-08-31", "commits": 6}, {"week": "2026-09-07", "commits": 6}, {"week": "2026-09-21", "commits": 1}, {"week": "2026-09-28", "commits": 7}, {"week": "2026-10-05", "commits": 23}, {"week": "2026-10-12", "commits": 26}, {"week": "2026-10-19", "commits": 32}, {"week": "2026-10-26", "commits": 31}, {"week": "2026-11-02", "commits": 7}, {"week": "2026-11-09", "commits": 14}, {"week": "2026-11-16", "commits": 18}, {"week": "2026-11-23", "commits": 28}, {"week": "2026-11-30", "commits": 6}, {"week": "2026-12-07", "commits": 37}, {"week": "2026-12-14", "commits": 1}, {"week": "2026-12-21", "commits": 20}, {"week": "2026-12-28", "commits": 6}], "Abhijeet Sharma": [{"week": "2026-08-31", "commits": 6}, {"week": "2026-09-07", "commits": 5}, {"week": "2026-09-14", "commits": 7}, {"week": "2026-09-21", "commits": 28}, {"week": "2026-09-28", "commits": 12}, {"week": "2026-10-05", "commits": 12}, {"week": "2026-10-12", "commits": 4}, {"week": "2026-10-19", "commits": 6}, {"week": "2026-10-26", "commits": 10}, {"week": "2026-11-02", "commits": 16}, {"week": "2026-11-09", "commits": 19}, {"week": "2026-11-16", "commits": 58}, {"week": "2026-11-23", "commits": 2}, {"week": "2026-11-30", "commits": 3}, {"week": "2026-12-07", "commits": 50}, {"week": "2026-12-14", "commits": 4}], "Amrutha Bhat": [{"week": "2026-08-31", "commits": 5}, {"week": "2026-09-07", "commits": 4}, {"week": "2026-09-14", "commits": 7}, {"week": "2026-09-21", "commits": 9}, {"week": "2026-09-28", "commits": 19}, {"week": "2026-10-05", "commits": 12}, {"week": "2026-10-12", "commits": 6}, {"week": "2026-10-19", "commits": 8}, {"week": "2026-10-26", "commits": 15}, {"week": "2026-11-02", "commits": 20}, {"week": "2026-11-09", "commits": 11}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 18}, {"week": "2026-11-30", "commits": 13}, {"week": "2026-12-07", "commits": 5}, {"week": "2026-12-14", "commits": 6}, {"week": "2026-12-21", "commits": 3}], "Vishal Vishwaroop": [{"week": "2026-08-31", "commits": 5}, {"week": "2026-09-07", "commits": 11}, {"week": "2026-09-21", "commits": 7}, {"week": "2026-09-28", "commits": 3}, {"week": "2026-10-05", "commits": 15}, {"week": "2026-10-12", "commits": 22}, {"week": "2026-10-19", "commits": 14}, {"week": "2026-10-26", "commits": 13}, {"week": "2026-11-02", "commits": 6}, {"week": "2026-11-09", "commits": 10}, {"week": "2026-11-16", "commits": 11}, {"week": "2026-11-23", "commits": 7}, {"week": "2026-11-30", "commits": 22}, {"week": "2026-12-07", "commits": 6}, {"week": "2026-12-14", "commits": 2}, {"week": "2026-12-21", "commits": 14}, {"week": "2026-12-28", "commits": 2}], "Deena Kiran MK": [{"week": "2026-09-07", "commits": 4}, {"week": "2026-09-14", "commits": 4}, {"week": "2026-09-21", "commits": 6}, {"week": "2026-09-28", "commits": 4}, {"week": "2026-10-05", "commits": 5}, {"week": "2026-10-12", "commits": 4}, {"week": "2026-10-19", "commits": 2}, {"week": "2026-10-26", "commits": 4}, {"week": "2026-11-02", "commits": 11}, {"week": "2026-11-09", "commits": 45}, {"week": "2026-11-16", "commits": 18}, {"week": "2026-11-23", "commits": 9}, {"week": "2026-11-30", "commits": 8}, {"week": "2026-12-07", "commits": 2}, {"week": "2026-12-14", "commits": 5}, {"week": "2026-12-21", "commits": 5}, {"week": "2026-12-28", "commits": 1}], "Arpit Agrawal": [{"week": "2026-08-31", "commits": 5}, {"week": "2026-09-07", "commits": 5}, {"week": "2026-09-14", "commits": 6}, {"week": "2026-09-21", "commits": 5}, {"week": "2026-09-28", "commits": 5}, {"week": "2026-10-05", "commits": 5}, {"week": "2026-10-12", "commits": 4}, {"week": "2026-10-19", "commits": 4}, {"week": "2026-10-26", "commits": 7}, {"week": "2026-11-02", "commits": 3}, {"week": "2026-11-09", "commits": 4}, {"week": "2026-11-16", "commits": 2}, {"week": "2026-11-23", "commits": 4}, {"week": "2026-11-30", "commits": 3}, {"week": "2026-12-07", "commits": 13}, {"week": "2026-12-14", "commits": 9}, {"week": "2026-12-21", "commits": 5}, {"week": "2026-12-28", "commits": 1}], "Aayushi Sinha": [{"week": "2026-09-07", "commits": 3}, {"week": "2026-09-21", "commits": 4}, {"week": "2026-09-28", "commits": 10}, {"week": "2026-10-05", "commits": 6}, {"week": "2026-10-12", "commits": 7}, {"week": "2026-10-19", "commits": 3}, {"week": "2026-10-26", "commits": 8}, {"week": "2026-11-02", "commits": 4}, {"week": "2026-11-09", "commits": 2}, {"week": "2026-11-16", "commits": 6}, {"week": "2026-11-23", "commits": 4}, {"week": "2026-11-30", "commits": 1}, {"week": "2026-12-07", "commits": 4}, {"week": "2026-12-21", "commits": 1}], "Ashutosh Bhadauriya": [{"week": "2026-09-07", "commits": 1}, {"week": "2026-09-14", "commits": 3}, {"week": "2026-09-21", "commits": 9}, {"week": "2026-09-28", "commits": 1}, {"week": "2026-10-05", "commits": 9}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-10-19", "commits": 1}, {"week": "2026-10-26", "commits": 3}, {"week": "2026-11-02", "commits": 11}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 2}, {"week": "2026-11-23", "commits": 12}, {"week": "2026-11-30", "commits": 12}, {"week": "2026-12-28", "commits": 6}], "Anubhuti Khare": [{"week": "2026-08-24", "commits": 1}, {"week": "2026-08-31", "commits": 1}, {"week": "2026-09-07", "commits": 12}, {"week": "2026-09-14", "commits": 3}, {"week": "2026-09-21", "commits": 5}, {"week": "2026-09-28", "commits": 2}, {"week": "2026-10-05", "commits": 6}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-10-19", "commits": 1}, {"week": "2026-10-26", "commits": 3}, {"week": "2026-11-09", "commits": 5}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 8}, {"week": "2026-11-30", "commits": 2}, {"week": "2026-12-07", "commits": 8}, {"week": "2026-12-14", "commits": 3}, {"week": "2026-12-28", "commits": 2}], "ambuj.lal": [{"week": "2026-08-31", "commits": 5}, {"week": "2026-09-07", "commits": 12}, {"week": "2026-09-14", "commits": 9}, {"week": "2026-09-28", "commits": 5}, {"week": "2026-10-12", "commits": 3}, {"week": "2026-10-26", "commits": 8}, {"week": "2026-11-02", "commits": 3}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 2}, {"week": "2026-11-30", "commits": 2}, {"week": "2026-12-21", "commits": 8}], "Divya Shree H S": [{"week": "2026-09-07", "commits": 9}, {"week": "2026-09-14", "commits": 5}, {"week": "2026-09-21", "commits": 4}, {"week": "2026-09-28", "commits": 2}, {"week": "2026-10-05", "commits": 7}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-10-19", "commits": 5}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 3}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 7}, {"week": "2026-11-30", "commits": 8}, {"week": "2026-12-07", "commits": 3}, {"week": "2026-12-14", "commits": 6}, {"week": "2026-12-21", "commits": 6}], "sayanta.banerjee": [{"week": "2026-08-31", "commits": 5}, {"week": "2026-09-07", "commits": 3}, {"week": "2026-09-14", "commits": 2}, {"week": "2026-09-21", "commits": 1}, {"week": "2026-09-28", "commits": 4}, {"week": "2026-10-05", "commits": 8}, {"week": "2026-10-12", "commits": 2}, {"week": "2026-10-19", "commits": 6}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 5}, {"week": "2026-11-09", "commits": 2}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-11-30", "commits": 2}, {"week": "2026-12-07", "commits": 5}, {"week": "2026-12-14", "commits": 5}, {"week": "2026-12-21", "commits": 5}], "Satyam Kumar Thakur": [{"week": "2026-08-31", "commits": 2}, {"week": "2026-09-07", "commits": 4}, {"week": "2026-09-14", "commits": 1}, {"week": "2026-09-21", "commits": 5}, {"week": "2026-09-28", "commits": 8}, {"week": "2026-10-05", "commits": 4}, {"week": "2026-10-12", "commits": 5}, {"week": "2026-10-26", "commits": 5}, {"week": "2026-11-16", "commits": 2}], "Sinchana V": [{"week": "2026-09-07", "commits": 1}, {"week": "2026-09-14", "commits": 2}, {"week": "2026-09-21", "commits": 3}, {"week": "2026-09-28", "commits": 1}, {"week": "2026-10-05", "commits": 5}, {"week": "2026-10-12", "commits": 3}, {"week": "2026-10-19", "commits": 3}, {"week": "2026-10-26", "commits": 3}, {"week": "2026-11-02", "commits": 2}, {"week": "2026-11-09", "commits": 4}, {"week": "2026-11-16", "commits": 2}, {"week": "2026-11-23", "commits": 4}, {"week": "2026-11-30", "commits": 5}, {"week": "2026-12-14", "commits": 1}, {"week": "2026-12-21", "commits": 6}], "Ashok Nayak": [{"week": "2026-09-14", "commits": 2}, {"week": "2026-09-21", "commits": 6}, {"week": "2026-09-28", "commits": 3}, {"week": "2026-10-05", "commits": 5}, {"week": "2026-10-12", "commits": 3}, {"week": "2026-10-19", "commits": 4}, {"week": "2026-10-26", "commits": 5}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-30", "commits": 4}, {"week": "2026-12-21", "commits": 1}], "aswin.animon": [{"week": "2026-09-14", "commits": 3}, {"week": "2026-09-21", "commits": 2}, {"week": "2026-09-28", "commits": 3}, {"week": "2026-10-05", "commits": 5}, {"week": "2026-10-12", "commits": 4}, {"week": "2026-10-19", "commits": 1}, {"week": "2026-10-26", "commits": 4}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 3}, {"week": "2026-11-23", "commits": 2}, {"week": "2026-11-30", "commits": 3}, {"week": "2026-12-07", "commits": 2}, {"week": "2026-12-21", "commits": 1}], "kendra.marquart": [{"week": "2026-09-07", "commits": 4}, {"week": "2026-09-14", "commits": 2}, {"week": "2026-09-21", "commits": 4}, {"week": "2026-09-28", "commits": 3}, {"week": "2026-10-19", "commits": 2}, {"week": "2026-10-26", "commits": 2}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 2}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-11-30", "commits": 3}, {"week": "2026-12-07", "commits": 1}, {"week": "2026-12-14", "commits": 1}, {"week": "2026-12-21", "commits": 1}], "Swarnendu Gupta": [{"week": "2026-08-31", "commits": 1}, {"week": "2026-09-07", "commits": 1}, {"week": "2026-09-14", "commits": 1}, {"week": "2026-09-28", "commits": 1}, {"week": "2026-10-05", "commits": 1}, {"week": "2026-10-19", "commits": 3}, {"week": "2026-10-26", "commits": 2}, {"week": "2026-11-16", "commits": 1}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Udit Gaurav": [{"week": "2026-10-12", "commits": 1}, {"week": "2026-11-02", "commits": 9}, {"week": "2026-12-21", "commits": 1}], "Daniel Song": [{"week": "2026-10-12", "commits": 3}, {"week": "2026-11-09", "commits": 5}, {"week": "2026-11-16", "commits": 2}, {"week": "2026-11-30", "commits": 1}], "Fernando Dourado": [{"week": "2026-09-07", "commits": 3}, {"week": "2026-09-14", "commits": 1}, {"week": "2026-10-05", "commits": 3}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-30", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "vaibhav.ladia": [{"week": "2026-09-21", "commits": 3}, {"week": "2026-09-28", "commits": 3}, {"week": "2026-10-05", "commits": 1}, {"week": "2026-11-16", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Avni Sharma": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-09-28", "commits": 1}, {"week": "2026-10-12", "commits": 2}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 1}], "Abhishek Thamman": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-10-05", "commits": 1}, {"week": "2026-10-12", "commits": 2}, {"week": "2026-11-09", "commits": 2}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-11-30", "commits": 3}, {"week": "2026-12-07", "commits": 1}], "Ompragash Viswanathan": [{"week": "2026-10-26", "commits": 4}, {"week": "2026-11-02", "commits": 2}, {"week": "2026-11-30", "commits": 1}, {"week": "2026-12-07", "commits": 1}, {"week": "2026-12-21", "commits": 2}], "Ryan Taylor": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 3}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-12-07", "commits": 1}], "Ravi": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 2}, {"week": "2026-11-23", "commits": 2}, {"week": "2026-12-14", "commits": 5}, {"week": "2026-12-21", "commits": 2}, {"week": "2026-12-28", "commits": 1}], "Animesh Pathak": [{"week": "2026-08-31", "commits": 1}, {"week": "2026-09-14", "commits": 1}, {"week": "2026-11-02", "commits": 3}, {"week": "2026-11-30", "commits": 1}], "Dikshant Mahawar": [{"week": "2026-10-05", "commits": 3}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-30", "commits": 2}, {"week": "2026-12-07", "commits": 1}], "Rohan Bhaumik": [{"week": "2026-08-31", "commits": 3}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-12-07", "commits": 1}, {"week": "2026-12-14", "commits": 1}, {"week": "2026-12-21", "commits": 2}], "Marko Milic": [{"week": "2026-10-26", "commits": 1}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 3}, {"week": "2026-12-14", "commits": 1}], "Vin\u00edcius Calasans": [{"week": "2026-09-28", "commits": 2}, {"week": "2026-10-05", "commits": 1}, {"week": "2026-11-16", "commits": 1}], "Navneet Khandelwal": [{"week": "2026-09-07", "commits": 2}, {"week": "2026-09-14", "commits": 1}, {"week": "2026-11-09", "commits": 1}], "Vishisht Priyadarshi": [{"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 1}, {"week": "2026-11-16", "commits": 2}], "Ritek Rounak": [{"week": "2026-11-02", "commits": 1}, {"week": "2026-11-09", "commits": 2}, {"week": "2026-11-16", "commits": 1}, {"week": "2026-12-07", "commits": 1}], "Kiruthika Meena Ravichandran": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-16", "commits": 1}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-12-07", "commits": 1}], "Deepak Prajapati": [{"week": "2026-11-02", "commits": 3}], "Abhijeet Gupta": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-10-05", "commits": 1}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-12-07", "commits": 1}], "Kanumuri Jaggarao": [{"week": "2026-10-12", "commits": 1}, {"week": "2026-10-26", "commits": 2}], "Dhrubajyoti Chakraborty": [{"week": "2026-10-05", "commits": 1}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Dhiraj Chhawchharia": [{"week": "2026-10-05", "commits": 1}, {"week": "2026-10-12", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-12-21", "commits": 1}], "Magdalena Sano": [{"week": "2026-09-28", "commits": 2}, {"week": "2026-10-05", "commits": 1}], "Jeremy Goodrum": [{"week": "2026-10-19", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-11-09", "commits": 1}], "codepulse": [{"week": "2026-08-31", "commits": 1}, {"week": "2026-10-19", "commits": 1}, {"week": "2026-11-09", "commits": 1}], "Rishikesh Chaudhary": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-11-02", "commits": 1}, {"week": "2026-11-23", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Aayush Negi": [{"week": "2026-10-26", "commits": 1}, {"week": "2026-11-16", "commits": 1}, {"week": "2026-11-23", "commits": 1}], "Soumik Ghosh": [{"week": "2026-10-19", "commits": 1}, {"week": "2026-11-02", "commits": 1}], "Dasari Kushal Venkata Sai Prasad": [{"week": "2026-10-19", "commits": 1}, {"week": "2026-11-02", "commits": 1}], "Sayantan Mondal": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-11-02", "commits": 1}], "Guilherme Zanini": [{"week": "2026-10-19", "commits": 1}, {"week": "2026-10-26", "commits": 1}], "Soumyajit Das": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-10-26", "commits": 1}, {"week": "2026-12-07", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Shivam Choudhary": [{"week": "2026-10-12", "commits": 1}, {"week": "2026-10-19", "commits": 1}, {"week": "2026-11-30", "commits": 1}, {"week": "2026-12-07", "commits": 1}], "Keshav Goel": [{"week": "2026-09-28", "commits": 1}, {"week": "2026-10-12", "commits": 1}], "Yogesh Chauhan": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-10-12", "commits": 1}], "Kalpit Kumawat": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-10-05", "commits": 1}], "Basava Chandra Mulpuri": [{"week": "2026-09-21", "commits": 1}, {"week": "2026-09-28", "commits": 1}], "Keshav Bathla": [{"week": "2026-09-21", "commits": 2}], "Adithya Viswanathan": [{"week": "2026-10-19", "commits": 1}, {"week": "2026-11-09", "commits": 1}], "Nofar Bluestein": [{"week": "2026-08-31", "commits": 1}, {"week": "2026-11-09", "commits": 1}], "Shyaam M": [{"week": "2026-11-09", "commits": 2}, {"week": "2026-12-14", "commits": 2}], "Sundeep Attaluri": [{"week": "2026-11-02", "commits": 1}, {"week": "2026-11-23", "commits": 1}], "Atulraj Rajeev Ranjan Sinha": [{"week": "2026-11-23", "commits": 2}], "Vinayak Bhardwaj": [{"week": "2026-11-02", "commits": 1}, {"week": "2026-12-14", "commits": 1}], "Colin Chartier": [{"week": "2026-11-02", "commits": 1}], "Thrishank Mure": [{"week": "2026-11-02", "commits": 1}, {"week": "2026-11-30", "commits": 2}], "Tapan Karangiya": [{"week": "2026-10-26", "commits": 1}], "Ashish Raj": [{"week": "2026-10-26", "commits": 1}], "Rishabh Gupta": [{"week": "2026-10-19", "commits": 1}], "Omprakash Kumar": [{"week": "2026-10-12", "commits": 1}], "Tianyi Li": [{"week": "2026-10-12", "commits": 1}], "L N Pasumarthy Yashaswi": [{"week": "2026-10-12", "commits": 1}], "Nadia Mayor": [{"week": "2026-10-05", "commits": 1}], "Harshit Srivastava": [{"week": "2026-10-05", "commits": 1}], "Muskan Gupta": [{"week": "2026-10-05", "commits": 1}], "Thomas Hu": [{"week": "2026-10-05", "commits": 1}], "Sarabjyot Singh": [{"week": "2026-10-05", "commits": 1}], "Bilal Al-Shahwany": [{"week": "2026-10-05", "commits": 1}], "Shibam Dhar": [{"week": "2026-09-28", "commits": 1}], "Mohd Faiz": [{"week": "2026-09-21", "commits": 1}], "Ishan Gude": [{"week": "2026-09-21", "commits": 1}], "Bussa Aditya Naga Sai Laxman": [{"week": "2026-09-14", "commits": 1}], "Adarsh Kumar": [{"week": "2026-09-14", "commits": 1}, {"week": "2026-12-07", "commits": 1}, {"week": "2026-12-14", "commits": 2}], "Vikyath Harekal": [{"week": "2026-09-14", "commits": 1}], "Himanshu Sharma": [{"week": "2026-09-14", "commits": 1}], "Aleksa Buha": [{"week": "2026-09-14", "commits": 1}], "Prateek Mittal": [{"week": "2026-11-16", "commits": 1}], "Hemanth Kumar Mantri": [{"week": "2026-11-16", "commits": 1}], "Ankush Chatterjee": [{"week": "2026-11-16", "commits": 1}], "Luis Sanchez": [{"week": "2026-11-16", "commits": 1}, {"week": "2026-12-07", "commits": 2}], "Tirth Gada": [{"week": "2026-11-16", "commits": 1}], "Ivan Mijailovic": [{"week": "2026-11-09", "commits": 1}], "Vasu Aggarwal": [{"week": "2026-11-23", "commits": 1}], "harness-fme-cosmos": [{"week": "2026-12-07", "commits": 2}, {"week": "2026-12-14", "commits": 27}, {"week": "2026-12-21", "commits": 24}, {"week": "2026-12-28", "commits": 12}], "Emmanuel Zamora": [{"week": "2026-12-21", "commits": 1}], "Abhay Ganvir": [{"week": "2026-12-21", "commits": 1}], "Harley": [{"week": "2026-11-30", "commits": 6}, {"week": "2026-12-07", "commits": 11}, {"week": "2026-12-14", "commits": 2}, {"week": "2026-12-21", "commits": 2}], "Shovit Raj": [{"week": "2026-12-21", "commits": 2}], "Mobasshir Ali": [{"week": "2026-12-21", "commits": 1}], "Chirag S": [{"week": "2026-12-21", "commits": 1}], "Chandrakanth Bapanpally": [{"week": "2026-12-21", "commits": 1}], "Vikram Sahu": [{"week": "2026-12-14", "commits": 2}], "harness-ai-cosmos": [{"week": "2026-12-14", "commits": 1}], "Himanshu Agrawal": [{"week": "2026-12-14", "commits": 2}], "Nicholas Alteen": [{"week": "2026-12-14", "commits": 1}], "Gaston Thea": [{"week": "2026-12-14", "commits": 1}], "Rahul Pal": [{"week": "2026-12-14", "commits": 1}], "Akshit Agrawal": [{"week": "2026-12-14", "commits": 1}], "Naman Talaycha": [{"week": "2026-12-07", "commits": 1}], "Eppalapalli Abhipranav": [{"week": "2026-12-07", "commits": 1}], "Chitraksh Sureka": [{"week": "2026-12-07", "commits": 1}], "Gargi -": [{"week": "2026-12-07", "commits": 1}], "adithya.obilisetty": [{"week": "2026-11-30", "commits": 2}]}, "contributor_calendar": {"richard.black": {"2026-11-05": 3, "2026-11-04": 3, "2026-11-02": 4, "2026-10-31": 1, "2026-10-30": 7, "2026-10-29": 4, "2026-10-28": 2, "2026-10-26": 2, "2026-10-23": 1, "2026-10-22": 3, "2026-10-20": 1, "2026-10-15": 2, "2026-10-14": 2, "2026-10-09": 1, "2026-10-07": 6, "2026-10-05": 1, "2026-10-01": 3, "2026-09-29": 1, "2026-09-28": 1, "2026-09-24": 6, "2026-09-23": 2, "2026-09-22": 7, "2026-09-21": 3, "2026-09-16": 3, "2026-09-15": 2, "2026-09-14": 3, "2026-09-10": 6, "2026-09-09": 4, "2026-09-08": 7, "2026-09-07": 8, "2026-09-04": 8, "2026-09-03": 4, "2026-09-02": 3, "2026-09-01": 15, "2026-08-31": 23, "2026-08-28": 5, "2026-08-27": 68, "2026-08-26": 3, "2026-08-25": 1, "2026-11-09": 1, "2026-11-19": 3, "2026-11-12": 3, "2026-11-11": 1, "2026-11-10": 1, "2026-11-26": 1, "2026-11-25": 1, "2026-12-18": 2, "2026-12-17": 4, "2026-12-16": 3, "2026-12-14": 2, "2026-12-11": 2, "2026-12-10": 10, "2026-12-08": 5, "2026-12-07": 2, "2026-12-03": 1, "2026-12-02": 3, "2026-11-30": 2}, "Austin Lai": {"2026-11-05": 2, "2026-11-04": 2, "2026-11-02": 2, "2026-10-31": 1, "2026-10-30": 1, "2026-10-29": 8, "2026-10-28": 6, "2026-10-27": 11, "2026-10-26": 2, "2026-10-23": 2, "2026-10-22": 5, "2026-10-16": 5, "2026-10-14": 4, "2026-10-13": 1, "2026-10-12": 1, "2026-10-09": 19, "2026-10-08": 7, "2026-10-07": 3, "2026-10-06": 2, "2026-10-05": 7, "2026-10-02": 3, "2026-10-01": 4, "2026-09-30": 3, "2026-09-29": 7, "2026-09-28": 1, "2026-09-25": 1, "2026-09-24": 5, "2026-09-23": 5, "2026-09-22": 5, "2026-09-21": 1, "2026-09-18": 1, "2026-09-17": 8, "2026-09-15": 9, "2026-09-11": 1, "2026-09-10": 3, "2026-09-09": 4, "2026-09-08": 1, "2026-09-01": 1, "2026-08-31": 1, "2026-08-29": 1, "2026-08-28": 1, "2026-11-09": 1, "2026-11-06": 2, "2026-11-20": 8, "2026-11-19": 7, "2026-11-18": 7, "2026-11-17": 4, "2026-11-16": 2, "2026-11-13": 3, "2026-11-12": 3, "2026-11-11": 2, "2026-11-10": 7, "2026-11-24": 1, "2026-11-23": 3, "2026-12-29": 3, "2026-12-28": 4, "2026-12-23": 3, "2026-12-22": 4, "2026-12-21": 3, "2026-12-17": 1, "2026-12-16": 4, "2026-12-15": 2, "2026-12-14": 1, "2026-12-11": 7, "2026-12-10": 3, "2026-12-09": 3, "2026-12-08": 2, "2026-12-07": 1, "2026-12-03": 5, "2026-12-02": 4, "2026-12-01": 1, "2026-11-30": 3}, "Krishnamoorthy Hegde": {"2026-11-06": 4, "2026-11-05": 8, "2026-11-04": 2, "2026-11-03": 2, "2026-11-02": 2, "2026-10-30": 5, "2026-10-28": 11, "2026-10-27": 3, "2026-10-26": 1, "2026-10-23": 8, "2026-10-22": 3, "2026-10-21": 2, "2026-10-19": 5, "2026-10-16": 1, "2026-10-15": 3, "2026-10-13": 2, "2026-10-12": 4, "2026-10-09": 5, "2026-10-08": 2, "2026-10-07": 2, "2026-10-06": 1, "2026-10-05": 4, "2026-10-01": 4, "2026-09-30": 7, "2026-09-29": 7, "2026-09-28": 2, "2026-09-25": 1, "2026-09-24": 8, "2026-09-23": 3, "2026-09-22": 3, "2026-09-17": 1, "2026-09-16": 4, "2026-09-15": 1, "2026-09-11": 5, "2026-09-10": 4, "2026-09-09": 8, "2026-09-08": 7, "2026-09-07": 5, "2026-09-04": 5, "2026-09-03": 4, "2026-09-02": 4, "2026-11-20": 2, "2026-11-19": 5, "2026-11-18": 2, "2026-11-17": 3, "2026-11-16": 2, "2026-11-13": 1, "2026-11-12": 7, "2026-11-11": 2, "2026-11-10": 2, "2026-11-27": 1, "2026-11-26": 2, "2026-11-25": 9, "2026-11-24": 1, "2026-11-23": 4, "2026-12-28": 1, "2026-12-23": 2, "2026-12-22": 2, "2026-12-16": 4, "2026-12-15": 3, "2026-12-14": 1, "2026-12-11": 3, "2026-12-09": 2, "2026-12-08": 2, "2026-12-07": 8, "2026-12-03": 2, "2026-12-02": 8, "2026-12-01": 4, "2026-11-30": 3}, "smriti.satyanarayana": {"2026-11-06": 1, "2026-11-04": 2, "2026-11-03": 1, "2026-11-02": 3, "2026-11-01": 1, "2026-10-30": 6, "2026-10-29": 7, "2026-10-28": 11, "2026-10-27": 3, "2026-10-26": 3, "2026-10-23": 2, "2026-10-22": 15, "2026-10-21": 11, "2026-10-20": 1, "2026-10-19": 3, "2026-10-16": 12, "2026-10-15": 5, "2026-10-14": 5, "2026-10-13": 2, "2026-10-12": 2, "2026-10-09": 3, "2026-10-08": 1, "2026-10-07": 2, "2026-10-06": 1, "2026-10-05": 16, "2026-10-01": 3, "2026-09-30": 1, "2026-09-29": 3, "2026-09-25": 1, "2026-09-10": 2, "2026-09-08": 1, "2026-09-07": 3, "2026-09-04": 4, "2026-09-02": 2, "2026-11-09": 5, "2026-11-20": 8, "2026-11-19": 2, "2026-11-18": 1, "2026-11-17": 6, "2026-11-16": 1, "2026-11-12": 4, "2026-11-10": 5, "2026-11-26": 10, "2026-11-25": 6, "2026-11-24": 1, "2026-11-23": 11, "2026-12-28": 6, "2026-12-24": 11, "2026-12-23": 5, "2026-12-22": 2, "2026-12-21": 2, "2026-12-15": 1, "2026-12-10": 3, "2026-12-09": 7, "2026-12-08": 21, "2026-12-07": 6, "2026-12-03": 1, "2026-12-01": 4, "2026-11-30": 1}, "Abhijeet Sharma": {"2026-11-05": 1, "2026-11-04": 1, "2026-11-03": 3, "2026-11-02": 3, "2026-10-29": 2, "2026-10-28": 6, "2026-10-27": 2, "2026-10-23": 3, "2026-10-22": 2, "2026-10-21": 1, "2026-10-16": 1, "2026-10-15": 1, "2026-10-13": 2, "2026-10-07": 1, "2026-10-06": 6, "2026-10-05": 5, "2026-09-30": 3, "2026-09-29": 5, "2026-09-28": 4, "2026-09-25": 5, "2026-09-24": 3, "2026-09-23": 11, "2026-09-22": 5, "2026-09-21": 4, "2026-09-17": 1, "2026-09-16": 2, "2026-09-15": 4, "2026-09-11": 1, "2026-09-10": 3, "2026-09-08": 1, "2026-09-04": 1, "2026-09-02": 3, "2026-09-01": 2, "2026-11-10": 3, "2026-11-06": 8, "2026-11-20": 4, "2026-11-19": 31, "2026-11-18": 4, "2026-11-17": 17, "2026-11-16": 2, "2026-11-13": 4, "2026-11-12": 6, "2026-11-11": 6, "2026-11-26": 1, "2026-11-24": 1, "2026-12-17": 2, "2026-12-16": 2, "2026-12-11": 39, "2026-12-10": 5, "2026-12-09": 4, "2026-12-08": 2, "2026-12-02": 2, "2026-11-30": 1}, "Amrutha Bhat": {"2026-11-06": 2, "2026-11-05": 5, "2026-11-04": 2, "2026-11-03": 5, "2026-11-02": 6, "2026-10-30": 8, "2026-10-29": 1, "2026-10-28": 1, "2026-10-27": 4, "2026-10-26": 1, "2026-10-23": 3, "2026-10-21": 1, "2026-10-20": 1, "2026-10-19": 3, "2026-10-16": 1, "2026-10-15": 1, "2026-10-14": 3, "2026-10-13": 1, "2026-10-08": 1, "2026-10-07": 2, "2026-10-06": 1, "2026-10-05": 8, "2026-10-01": 3, "2026-09-30": 7, "2026-09-29": 8, "2026-09-28": 1, "2026-09-25": 1, "2026-09-24": 3, "2026-09-23": 2, "2026-09-22": 3, "2026-09-18": 1, "2026-09-16": 4, "2026-09-15": 2, "2026-09-11": 1, "2026-09-10": 2, "2026-09-09": 1, "2026-09-04": 1, "2026-09-02": 1, "2026-09-01": 3, "2026-11-20": 1, "2026-11-19": 1, "2026-11-17": 1, "2026-11-13": 3, "2026-11-12": 3, "2026-11-11": 3, "2026-11-10": 2, "2026-11-27": 5, "2026-11-26": 12, "2026-11-23": 1, "2026-12-21": 3, "2026-12-18": 1, "2026-12-16": 2, "2026-12-15": 1, "2026-12-14": 2, "2026-12-10": 3, "2026-12-09": 1, "2026-12-08": 1, "2026-12-04": 1, "2026-12-03": 4, "2026-12-02": 4, "2026-12-01": 2, "2026-11-30": 2}, "Vishal Vishwaroop": {"2026-11-06": 4, "2026-11-04": 2, "2026-10-29": 6, "2026-10-28": 2, "2026-10-26": 5, "2026-10-23": 1, "2026-10-22": 7, "2026-10-21": 3, "2026-10-19": 3, "2026-10-18": 1, "2026-10-16": 5, "2026-10-15": 6, "2026-10-14": 5, "2026-10-13": 3, "2026-10-12": 2, "2026-10-09": 3, "2026-10-08": 2, "2026-10-07": 3, "2026-10-05": 7, "2026-10-01": 1, "2026-09-30": 2, "2026-09-25": 1, "2026-09-23": 1, "2026-09-22": 3, "2026-09-21": 2, "2026-09-11": 1, "2026-09-10": 7, "2026-09-09": 3, "2026-09-04": 5, "2026-11-10": 3, "2026-11-20": 4, "2026-11-19": 3, "2026-11-18": 1, "2026-11-17": 3, "2026-11-13": 5, "2026-11-12": 2, "2026-11-26": 2, "2026-11-25": 1, "2026-11-24": 3, "2026-11-23": 1, "2026-12-28": 2, "2026-12-23": 2, "2026-12-22": 8, "2026-12-21": 4, "2026-12-18": 2, "2026-12-10": 4, "2026-12-08": 1, "2026-12-07": 1, "2026-12-03": 4, "2026-12-02": 1, "2026-12-01": 4, "2026-11-30": 13}, "Deena Kiran MK": {"2026-11-05": 1, "2026-11-04": 3, "2026-10-30": 1, "2026-10-28": 2, "2026-10-27": 1, "2026-10-22": 2, "2026-10-16": 3, "2026-10-15": 1, "2026-10-09": 1, "2026-10-08": 3, "2026-10-05": 1, "2026-10-01": 2, "2026-09-30": 2, "2026-09-24": 3, "2026-09-23": 1, "2026-09-21": 2, "2026-09-17": 2, "2026-09-15": 2, "2026-09-10": 1, "2026-09-09": 1, "2026-09-08": 1, "2026-09-07": 1, "2026-11-10": 12, "2026-11-06": 7, "2026-11-20": 4, "2026-11-19": 5, "2026-11-18": 8, "2026-11-16": 1, "2026-11-13": 20, "2026-11-12": 8, "2026-11-11": 5, "2026-11-27": 1, "2026-11-26": 1, "2026-11-25": 6, "2026-11-24": 1, "2026-12-29": 1, "2026-12-24": 2, "2026-12-23": 1, "2026-12-22": 2, "2026-12-17": 1, "2026-12-16": 1, "2026-12-15": 1, "2026-12-14": 2, "2026-12-11": 1, "2026-12-08": 1, "2026-12-03": 1, "2026-12-02": 5, "2026-12-01": 2}, "Arpit Agrawal": {"2026-11-06": 1, "2026-11-05": 1, "2026-11-04": 1, "2026-10-30": 4, "2026-10-28": 2, "2026-10-27": 1, "2026-10-22": 3, "2026-10-20": 1, "2026-10-16": 1, "2026-10-15": 1, "2026-10-14": 2, "2026-10-08": 1, "2026-10-07": 1, "2026-10-06": 2, "2026-10-05": 1, "2026-10-01": 3, "2026-09-29": 1, "2026-09-28": 1, "2026-09-25": 3, "2026-09-23": 1, "2026-09-22": 1, "2026-09-17": 3, "2026-09-16": 2, "2026-09-15": 1, "2026-09-10": 2, "2026-09-09": 1, "2026-09-08": 1, "2026-09-07": 1, "2026-09-05": 1, "2026-09-04": 3, "2026-09-02": 1, "2026-11-16": 2, "2026-11-13": 1, "2026-11-11": 3, "2026-11-26": 1, "2026-11-24": 1, "2026-11-23": 2, "2026-12-28": 1, "2026-12-23": 1, "2026-12-22": 4, "2026-12-17": 3, "2026-12-16": 2, "2026-12-15": 1, "2026-12-14": 3, "2026-12-11": 7, "2026-12-10": 1, "2026-12-09": 2, "2026-12-08": 3, "2026-12-05": 1, "2026-12-02": 2}, "Aayushi Sinha": {"2026-11-05": 2, "2026-11-04": 1, "2026-11-02": 1, "2026-10-30": 1, "2026-10-29": 2, "2026-10-28": 3, "2026-10-26": 2, "2026-10-23": 1, "2026-10-19": 2, "2026-10-16": 3, "2026-10-14": 2, "2026-10-13": 2, "2026-10-07": 2, "2026-10-05": 4, "2026-10-01": 5, "2026-09-30": 3, "2026-09-28": 2, "2026-09-23": 3, "2026-09-21": 1, "2026-09-11": 1, "2026-09-09": 1, "2026-09-07": 1, "2026-11-20": 1, "2026-11-17": 1, "2026-11-16": 4, "2026-11-13": 1, "2026-11-10": 1, "2026-11-26": 1, "2026-11-23": 3, "2026-12-22": 1, "2026-12-11": 1, "2026-12-08": 1, "2026-12-07": 2, "2026-12-03": 1}, "Ashutosh Bhadauriya": {"2026-11-06": 1, "2026-11-04": 7, "2026-11-03": 2, "2026-11-02": 1, "2026-10-29": 1, "2026-10-28": 1, "2026-10-27": 1, "2026-10-19": 1, "2026-10-12": 1, "2026-10-09": 1, "2026-10-07": 3, "2026-10-05": 5, "2026-09-30": 1, "2026-09-25": 6, "2026-09-24": 1, "2026-09-23": 1, "2026-09-21": 1, "2026-09-17": 1, "2026-09-15": 2, "2026-09-07": 1, "2026-11-20": 1, "2026-11-18": 1, "2026-11-10": 1, "2026-11-26": 1, "2026-11-25": 7, "2026-11-24": 4, "2026-12-28": 6, "2026-12-04": 1, "2026-12-03": 5, "2026-12-02": 3, "2026-12-01": 3}, "Anubhuti Khare": {"2026-10-30": 2, "2026-10-28": 1, "2026-10-22": 1, "2026-10-13": 1, "2026-10-08": 2, "2026-10-07": 2, "2026-10-05": 2, "2026-09-30": 1, "2026-09-29": 1, "2026-09-24": 4, "2026-09-22": 1, "2026-09-17": 1, "2026-09-15": 2, "2026-09-11": 1, "2026-09-10": 1, "2026-09-09": 1, "2026-09-08": 3, "2026-09-07": 6, "2026-09-04": 1, "2026-08-28": 1, "2026-11-19": 1, "2026-11-16": 2, "2026-11-13": 1, "2026-11-12": 3, "2026-11-10": 1, "2026-11-27": 1, "2026-11-26": 1, "2026-11-25": 3, "2026-11-24": 1, "2026-11-23": 2, "2026-12-28": 2, "2026-12-15": 1, "2026-12-14": 2, "2026-12-10": 4, "2026-12-08": 2, "2026-12-07": 2, "2026-12-02": 1, "2026-12-01": 1}, "ambuj.lal": {"2026-11-04": 3, "2026-10-30": 2, "2026-10-29": 1, "2026-10-28": 1, "2026-10-27": 4, "2026-10-13": 3, "2026-10-01": 2, "2026-09-29": 3, "2026-09-17": 7, "2026-09-16": 1, "2026-09-15": 1, "2026-09-09": 3, "2026-09-08": 9, "2026-09-05": 1, "2026-09-02": 3, "2026-08-31": 1, "2026-11-19": 2, "2026-11-18": 1, "2026-11-26": 1, "2026-11-25": 1, "2026-12-22": 1, "2026-12-21": 7, "2026-12-01": 2}, "Divya Shree H S": {"2026-11-06": 1, "2026-11-04": 1, "2026-11-03": 1, "2026-10-27": 1, "2026-10-23": 1, "2026-10-22": 3, "2026-10-21": 1, "2026-10-12": 1, "2026-10-09": 2, "2026-10-08": 1, "2026-10-07": 1, "2026-10-06": 1, "2026-10-05": 2, "2026-09-29": 2, "2026-09-24": 2, "2026-09-22": 2, "2026-09-17": 1, "2026-09-16": 1, "2026-09-15": 3, "2026-09-11": 1, "2026-09-10": 1, "2026-09-09": 3, "2026-09-08": 4, "2026-11-19": 3, "2026-11-10": 1, "2026-11-27": 2, "2026-11-26": 3, "2026-11-25": 1, "2026-11-24": 1, "2026-12-24": 1, "2026-12-23": 4, "2026-12-21": 1, "2026-12-19": 1, "2026-12-17": 1, "2026-12-15": 3, "2026-12-14": 1, "2026-12-09": 2, "2026-12-08": 1, "2026-12-03": 2, "2026-12-02": 2, "2026-12-01": 2, "2026-11-30": 2}, "sayanta.banerjee": {"2026-11-05": 1, "2026-11-04": 2, "2026-11-02": 1, "2026-10-30": 1, "2026-10-23": 1, "2026-10-22": 1, "2026-10-21": 3, "2026-10-19": 1, "2026-10-14": 1, "2026-10-13": 1, "2026-10-09": 2, "2026-10-08": 1, "2026-10-07": 1, "2026-10-05": 4, "2026-10-01": 1, "2026-09-30": 1, "2026-09-29": 2, "2026-09-21": 1, "2026-09-15": 2, "2026-09-09": 3, "2026-09-01": 5, "2026-11-06": 1, "2026-11-20": 1, "2026-11-18": 1, "2026-11-16": 1, "2026-11-12": 1, "2026-11-11": 1, "2026-11-24": 1, "2026-12-23": 1, "2026-12-22": 4, "2026-12-20": 1, "2026-12-18": 1, "2026-12-16": 3, "2026-12-11": 1, "2026-12-10": 2, "2026-12-08": 2, "2026-12-03": 1, "2026-12-02": 1}, "Satyam Kumar Thakur": {"2026-10-30": 1, "2026-10-29": 1, "2026-10-27": 1, "2026-10-26": 2, "2026-10-16": 3, "2026-10-15": 1, "2026-10-14": 1, "2026-10-08": 2, "2026-10-06": 1, "2026-10-05": 1, "2026-10-01": 4, "2026-09-30": 4, "2026-09-24": 1, "2026-09-23": 2, "2026-09-22": 1, "2026-09-21": 1, "2026-09-16": 1, "2026-09-11": 2, "2026-09-10": 2, "2026-09-04": 2, "2026-11-18": 1, "2026-11-17": 1}, "Sinchana V": {"2026-11-04": 2, "2026-10-30": 1, "2026-10-28": 1, "2026-10-26": 1, "2026-10-21": 3, "2026-10-16": 1, "2026-10-15": 1, "2026-10-13": 1, "2026-10-09": 1, "2026-10-08": 1, "2026-10-06": 2, "2026-10-05": 1, "2026-09-29": 1, "2026-09-24": 1, "2026-09-22": 1, "2026-09-21": 1, "2026-09-16": 1, "2026-09-15": 1, "2026-09-10": 1, "2026-11-18": 2, "2026-11-13": 2, "2026-11-10": 2, "2026-11-30": 2, "2026-11-26": 2, "2026-11-24": 2, "2026-12-23": 5, "2026-12-21": 1, "2026-12-17": 1, "2026-12-03": 1, "2026-12-02": 1, "2026-12-01": 1}, "Ashok Nayak": {"2026-11-03": 1, "2026-10-29": 1, "2026-10-26": 4, "2026-10-23": 3, "2026-10-22": 1, "2026-10-15": 3, "2026-10-07": 3, "2026-10-06": 1, "2026-10-05": 1, "2026-09-30": 2, "2026-09-29": 1, "2026-09-25": 2, "2026-09-24": 1, "2026-09-23": 3, "2026-09-17": 1, "2026-09-15": 1, "2026-11-20": 1, "2026-11-16": 2, "2026-11-12": 1, "2026-12-21": 1, "2026-12-03": 2, "2026-12-02": 1, "2026-12-01": 1}, "aswin.animon": {"2026-11-04": 1, "2026-10-30": 3, "2026-10-29": 1, "2026-10-23": 1, "2026-10-16": 1, "2026-10-13": 3, "2026-10-09": 1, "2026-10-08": 2, "2026-10-06": 1, "2026-10-05": 1, "2026-10-01": 1, "2026-09-30": 1, "2026-09-29": 1, "2026-09-22": 1, "2026-09-21": 1, "2026-09-17": 3, "2026-11-17": 1, "2026-11-16": 2, "2026-11-10": 1, "2026-11-26": 1, "2026-11-25": 1, "2026-12-22": 1, "2026-12-10": 1, "2026-12-07": 1, "2026-12-02": 2, "2026-12-01": 1}, "kendra.marquart": {"2026-11-02": 1, "2026-10-29": 1, "2026-10-28": 1, "2026-10-23": 1, "2026-10-19": 1, "2026-10-01": 1, "2026-09-30": 1, "2026-09-29": 1, "2026-09-22": 1, "2026-09-21": 3, "2026-09-17": 1, "2026-09-16": 1, "2026-09-09": 1, "2026-09-08": 3, "2026-11-12": 1, "2026-11-11": 1, "2026-11-25": 1, "2026-12-23": 1, "2026-12-16": 1, "2026-12-11": 1, "2026-12-02": 1, "2026-12-01": 1, "2026-11-30": 1}, "Swarnendu Gupta": {"2026-10-30": 2, "2026-10-20": 1, "2026-10-19": 2, "2026-10-05": 1, "2026-09-28": 1, "2026-09-15": 1, "2026-09-07": 1, "2026-09-02": 1, "2026-11-16": 1, "2026-11-23": 1, "2026-12-16": 1}, "Udit Gaurav": {"2026-11-04": 1, "2026-11-02": 8, "2026-10-16": 1, "2026-12-24": 1}, "Daniel Song": {"2026-10-16": 2, "2026-10-14": 1, "2026-11-09": 1, "2026-11-19": 1, "2026-11-18": 1, "2026-11-12": 4, "2026-12-03": 1}, "Fernando Dourado": {"2026-10-29": 1, "2026-10-08": 1, "2026-10-06": 1, "2026-10-05": 1, "2026-09-17": 1, "2026-09-09": 3, "2026-12-18": 1, "2026-12-01": 1}, "vaibhav.ladia": {"2026-10-05": 1, "2026-10-01": 2, "2026-09-28": 1, "2026-09-24": 1, "2026-09-22": 2, "2026-11-18": 1, "2026-12-16": 1}, "Avni Sharma": {"2026-11-02": 1, "2026-10-28": 1, "2026-10-16": 2, "2026-10-03": 1, "2026-09-25": 1, "2026-11-19": 1, "2026-11-12": 1}, "Abhishek Thamman": {"2026-10-12": 2, "2026-10-09": 1, "2026-09-25": 1, "2026-11-10": 2, "2026-11-25": 1, "2026-12-07": 1, "2026-12-02": 3}, "Ompragash Viswanathan": {"2026-11-06": 2, "2026-10-28": 4, "2026-12-23": 1, "2026-12-22": 1, "2026-12-11": 1, "2026-12-01": 1}, "Ryan Taylor": {"2026-11-04": 1, "2026-11-03": 2, "2026-10-29": 1, "2026-09-28": 1, "2026-11-13": 1, "2026-12-10": 1}, "Ravi": {"2026-11-02": 2, "2026-10-28": 1, "2026-09-28": 1, "2026-11-27": 2, "2026-12-28": 1, "2026-12-23": 2, "2026-12-16": 1, "2026-12-14": 4}, "Animesh Pathak": {"2026-11-05": 1, "2026-11-04": 1, "2026-11-03": 1, "2026-09-15": 1, "2026-09-01": 1, "2026-12-02": 1}, "Dikshant Mahawar": {"2026-10-15": 1, "2026-10-05": 3, "2026-11-11": 1, "2026-12-10": 1, "2026-12-02": 2}, "Rohan Bhaumik": {"2026-10-12": 1, "2026-09-02": 1, "2026-09-01": 2, "2026-11-10": 1, "2026-12-22": 2, "2026-12-15": 1, "2026-12-09": 1}, "Marko Milic": {"2026-11-02": 1, "2026-10-30": 1, "2026-11-12": 1, "2026-11-11": 2, "2026-12-20": 1}, "Vin\u00edcius Calasans": {"2026-10-06": 1, "2026-09-29": 1, "2026-09-28": 1, "2026-11-19": 1}, "Navneet Khandelwal": {"2026-09-15": 1, "2026-09-10": 2, "2026-11-12": 1}, "Vishisht Priyadarshi": {"2026-11-05": 1, "2026-11-17": 2, "2026-11-10": 1}, "Ritek Rounak": {"2026-11-04": 1, "2026-11-18": 1, "2026-11-12": 1, "2026-11-10": 1, "2026-12-09": 1}, "Kiruthika Meena Ravichandran": {"2026-10-26": 1, "2026-09-29": 1, "2026-11-20": 1, "2026-11-26": 1, "2026-12-08": 1}, "Deepak Prajapati": {"2026-11-04": 3}, "Abhijeet Gupta": {"2026-11-04": 1, "2026-10-05": 1, "2026-09-23": 1, "2026-12-07": 1}, "Kanumuri Jaggarao": {"2026-10-29": 1, "2026-10-27": 1, "2026-10-13": 1}, "Dhrubajyoti Chakraborty": {"2026-10-28": 1, "2026-10-14": 1, "2026-10-08": 1, "2026-12-14": 1}, "Dhiraj Chhawchharia": {"2026-10-28": 1, "2026-10-16": 1, "2026-10-08": 1, "2026-12-22": 1}, "Magdalena Sano": {"2026-10-05": 1, "2026-10-01": 2}, "Jeremy Goodrum": {"2026-10-28": 1, "2026-10-20": 1, "2026-11-10": 1}, "codepulse": {"2026-10-22": 1, "2026-09-02": 1, "2026-11-10": 1}, "Rishikesh Chaudhary": {"2026-11-05": 1, "2026-09-29": 1, "2026-11-25": 1, "2026-12-17": 1}, "Aayush Negi": {"2026-10-27": 1, "2026-11-16": 1, "2026-11-26": 1}, "Soumik Ghosh": {"2026-11-03": 1, "2026-10-21": 1}, "Dasari Kushal Venkata Sai Prasad": {"2026-11-02": 1, "2026-10-22": 1}, "Sayantan Mondal": {"2026-11-02": 1, "2026-09-29": 1}, "Guilherme Zanini": {"2026-10-27": 1, "2026-10-22": 1}, "Soumyajit Das": {"2026-10-26": 1, "2026-09-25": 1, "2026-12-15": 1, "2026-12-09": 1}, "Shivam Choudhary": {"2026-10-24": 1, "2026-10-16": 1, "2026-12-11": 1, "2026-12-01": 1}, "Keshav Goel": {"2026-10-15": 1, "2026-09-28": 1}, "Yogesh Chauhan": {"2026-10-14": 1, "2026-09-22": 1}, "Kalpit Kumawat": {"2026-10-05": 1, "2026-09-24": 1}, "Basava Chandra Mulpuri": {"2026-10-04": 1, "2026-09-24": 1}, "Keshav Bathla": {"2026-09-23": 2}, "Adithya Viswanathan": {"2026-10-24": 1, "2026-11-11": 1}, "Nofar Bluestein": {"2026-09-02": 1, "2026-11-11": 1}, "Shyaam M": {"2026-11-11": 2, "2026-12-15": 1, "2026-12-14": 1}, "Sundeep Attaluri": {"2026-11-03": 1, "2026-11-23": 1}, "Atulraj Rajeev Ranjan Sinha": {"2026-11-24": 1, "2026-11-23": 1}, "Vinayak Bhardwaj": {"2026-11-05": 1, "2026-12-16": 1}, "Colin Chartier": {"2026-11-05": 1}, "Thrishank Mure": {"2026-11-03": 1, "2026-12-02": 1, "2026-12-01": 1}, "Tapan Karangiya": {"2026-10-28": 1}, "Ashish Raj": {"2026-10-26": 1}, "Rishabh Gupta": {"2026-10-25": 1}, "Omprakash Kumar": {"2026-10-18": 1}, "Tianyi Li": {"2026-10-13": 1}, "L N Pasumarthy Yashaswi": {"2026-10-12": 1}, "Nadia Mayor": {"2026-10-09": 1}, "Harshit Srivastava": {"2026-10-09": 1}, "Muskan Gupta": {"2026-10-09": 1}, "Thomas Hu": {"2026-10-08": 1}, "Sarabjyot Singh": {"2026-10-07": 1}, "Bilal Al-Shahwany": {"2026-10-06": 1}, "Shibam Dhar": {"2026-09-30": 1}, "Mohd Faiz": {"2026-09-22": 1}, "Ishan Gude": {"2026-09-22": 1}, "Bussa Aditya Naga Sai Laxman": {"2026-09-17": 1}, "Adarsh Kumar": {"2026-09-17": 1, "2026-12-17": 2, "2026-12-12": 1}, "Vikyath Harekal": {"2026-09-15": 1}, "Himanshu Sharma": {"2026-09-15": 1}, "Aleksa Buha": {"2026-09-14": 1}, "Prateek Mittal": {"2026-11-20": 1}, "Hemanth Kumar Mantri": {"2026-11-20": 1}, "Ankush Chatterjee": {"2026-11-20": 1}, "Luis Sanchez": {"2026-11-19": 1, "2026-12-10": 1, "2026-12-07": 1}, "Tirth Gada": {"2026-11-16": 1}, "Ivan Mijailovic": {"2026-11-12": 1}, "Vasu Aggarwal": {"2026-11-24": 1}, "harness-fme-cosmos": {"2026-12-28": 12, "2026-12-24": 1, "2026-12-23": 4, "2026-12-22": 18, "2026-12-21": 1, "2026-12-18": 4, "2026-12-17": 5, "2026-12-16": 8, "2026-12-15": 5, "2026-12-14": 5, "2026-12-11": 1, "2026-12-07": 1}, "Emmanuel Zamora": {"2026-12-23": 1}, "Abhay Ganvir": {"2026-12-23": 1}, "Harley": {"2026-12-23": 1, "2026-12-21": 1, "2026-12-18": 1, "2026-12-14": 1, "2026-12-09": 3, "2026-12-08": 7, "2026-12-07": 1, "2026-12-03": 6}, "Shovit Raj": {"2026-12-23": 1, "2026-12-22": 1}, "Mobasshir Ali": {"2026-12-22": 1}, "Chirag S": {"2026-12-22": 1}, "Chandrakanth Bapanpally": {"2026-12-21": 1}, "Vikram Sahu": {"2026-12-17": 2}, "harness-ai-cosmos": {"2026-12-17": 1}, "Himanshu Agrawal": {"2026-12-17": 1, "2026-12-15": 1}, "Nicholas Alteen": {"2026-12-16": 1}, "Gaston Thea": {"2026-12-16": 1}, "Rahul Pal": {"2026-12-15": 1}, "Akshit Agrawal": {"2026-12-14": 1}, "Naman Talaycha": {"2026-12-10": 1}, "Eppalapalli Abhipranav": {"2026-12-10": 1}, "Chitraksh Sureka": {"2026-12-09": 1}, "Gargi -": {"2026-12-09": 1}, "adithya.obilisetty": {"2026-12-02": 2}}, "contributor_monthly": {"richard.black": [{"month": "2026-08", "commits": 100, "additions": 1216874, "deletions": 3747}, {"month": "2026-09", "commits": 83, "additions": 36247, "deletions": 10138}, {"month": "2026-10", "commits": 36, "additions": 13962, "deletions": 6175}, {"month": "2026-11", "commits": 23, "additions": 3106, "deletions": 1743}, {"month": "2026-12", "commits": 34, "additions": 2532, "deletions": 478}], "Austin Lai": [{"month": "2026-08", "commits": 3, "additions": 7273, "deletions": 14}, {"month": "2026-09", "commits": 56, "additions": 3715, "deletions": 1142}, {"month": "2026-10", "commits": 92, "additions": 16447, "deletions": 9653}, {"month": "2026-11", "commits": 59, "additions": 7223, "deletions": 2244}, {"month": "2026-12", "commits": 51, "additions": 50841, "deletions": 44995}], "Krishnamoorthy Hegde": [{"month": "2026-09", "commits": 79, "additions": 18618, "deletions": 13057}, {"month": "2026-10", "commits": 66, "additions": 35096, "deletions": 20228}, {"month": "2026-11", "commits": 64, "additions": 5469, "deletions": 6426}, {"month": "2026-12", "commits": 42, "additions": 108392, "deletions": 36512}], "smriti.satyanarayana": [{"month": "2026-09", "commits": 17, "additions": 4471, "deletions": 2372}, {"month": "2026-10", "commits": 114, "additions": 23033, "deletions": 11481}, {"month": "2026-11", "commits": 69, "additions": 4718, "deletions": 3575}, {"month": "2026-12", "commits": 69, "additions": 6790, "deletions": 5224}], "Abhijeet Sharma": [{"month": "2026-09", "commits": 58, "additions": 1627, "deletions": 5372}, {"month": "2026-10", "commits": 32, "additions": 3956, "deletions": 3706}, {"month": "2026-11", "commits": 96, "additions": 12312, "deletions": 2254}, {"month": "2026-12", "commits": 56, "additions": 7842, "deletions": 2767}], "Amrutha Bhat": [{"month": "2026-09", "commits": 41, "additions": 14370, "deletions": 9424}, {"month": "2026-10", "commits": 44, "additions": 26804, "deletions": 42352}, {"month": "2026-11", "commits": 54, "additions": 16951, "deletions": 7500}, {"month": "2026-12", "commits": 25, "additions": 7871, "deletions": 12509}], "Vishal Vishwaroop": [{"month": "2026-09", "commits": 25, "additions": 10822, "deletions": 18330}, {"month": "2026-10", "commits": 65, "additions": 23538, "deletions": 5557}, {"month": "2026-11", "commits": 47, "additions": 7711, "deletions": 2463}, {"month": "2026-12", "commits": 33, "additions": 6276, "deletions": 3905}], "Deena Kiran MK": [{"month": "2026-09", "commits": 16, "additions": 2034, "deletions": 2506}, {"month": "2026-10", "commits": 17, "additions": 4272, "deletions": 5781}, {"month": "2026-11", "commits": 83, "additions": 14662, "deletions": 1632}, {"month": "2026-12", "commits": 21, "additions": 2899, "deletions": 2143}], "Arpit Agrawal": [{"month": "2026-09", "commits": 23, "additions": 1750, "deletions": 1594}, {"month": "2026-10", "commits": 23, "additions": 6188, "deletions": 25417}, {"month": "2026-11", "commits": 13, "additions": 5438, "deletions": 189}, {"month": "2026-12", "commits": 31, "additions": 26156, "deletions": 3850}], "Aayushi Sinha": [{"month": "2026-09", "commits": 12, "additions": 584, "deletions": 144}, {"month": "2026-10", "commits": 29, "additions": 1082, "deletions": 764}, {"month": "2026-11", "commits": 16, "additions": 1265, "deletions": 738}, {"month": "2026-12", "commits": 6, "additions": 158, "deletions": 43}], "Ashutosh Bhadauriya": [{"month": "2026-09", "commits": 14, "additions": 4231, "deletions": 3865}, {"month": "2026-10", "commits": 14, "additions": 1091, "deletions": 498}, {"month": "2026-11", "commits": 26, "additions": 55745, "deletions": 90268}, {"month": "2026-12", "commits": 18, "additions": 9455, "deletions": 5079}], "Anubhuti Khare": [{"month": "2026-08", "commits": 1, "additions": 1, "deletions": 1}, {"month": "2026-09", "commits": 23, "additions": 18305, "deletions": 4027}, {"month": "2026-10", "commits": 11, "additions": 5259, "deletions": 269}, {"month": "2026-11", "commits": 16, "additions": 43207, "deletions": 14154}, {"month": "2026-12", "commits": 15, "additions": 32853, "deletions": 13731}], "ambuj.lal": [{"month": "2026-08", "commits": 1, "additions": 158, "deletions": 158}, {"month": "2026-09", "commits": 28, "additions": 1201, "deletions": 1282}, {"month": "2026-10", "commits": 13, "additions": 2062, "deletions": 277}, {"month": "2026-11", "commits": 8, "additions": 219, "deletions": 38}, {"month": "2026-12", "commits": 10, "additions": 267, "deletions": 15}], "Divya Shree H S": [{"month": "2026-09", "commits": 20, "additions": 2575, "deletions": 2205}, {"month": "2026-10", "commits": 14, "additions": 1361, "deletions": 2429}, {"month": "2026-11", "commits": 16, "additions": 3591, "deletions": 3176}, {"month": "2026-12", "commits": 21, "additions": 3751, "deletions": 1670}], "sayanta.banerjee": [{"month": "2026-09", "commits": 14, "additions": 2195, "deletions": 23913}, {"month": "2026-10", "commits": 18, "additions": 45690, "deletions": 4149}, {"month": "2026-11", "commits": 11, "additions": 8549, "deletions": 1277}, {"month": "2026-12", "commits": 17, "additions": 9611, "deletions": 3924}], "Satyam Kumar Thakur": [{"month": "2026-09", "commits": 16, "additions": 4892, "deletions": 2815}, {"month": "2026-10", "commits": 18, "additions": 40457, "deletions": 11103}, {"month": "2026-11", "commits": 2, "additions": 52, "deletions": 2}], "Sinchana V": [{"month": "2026-09", "commits": 7, "additions": 240, "deletions": 224}, {"month": "2026-10", "commits": 14, "additions": 2773, "deletions": 1935}, {"month": "2026-11", "commits": 14, "additions": 2055, "deletions": 1124}, {"month": "2026-12", "commits": 10, "additions": 3806, "deletions": 320}], "Ashok Nayak": [{"month": "2026-09", "commits": 11, "additions": 3263, "deletions": 2451}, {"month": "2026-10", "commits": 17, "additions": 3747, "deletions": 583}, {"month": "2026-11", "commits": 5, "additions": 662, "deletions": 20}, {"month": "2026-12", "commits": 5, "additions": 1247, "deletions": 111}], "aswin.animon": [{"month": "2026-09", "commits": 7, "additions": 797, "deletions": 546}, {"month": "2026-10", "commits": 15, "additions": 2919, "deletions": 1107}, {"month": "2026-11", "commits": 7, "additions": 663, "deletions": 290}, {"month": "2026-12", "commits": 6, "additions": 694, "deletions": 348}], "kendra.marquart": [{"month": "2026-09", "commits": 12, "additions": 4772, "deletions": 283}, {"month": "2026-10", "commits": 5, "additions": 16, "deletions": 20}, {"month": "2026-11", "commits": 5, "additions": 10, "deletions": 10}, {"month": "2026-12", "commits": 5, "additions": 5308, "deletions": 579}], "Swarnendu Gupta": [{"month": "2026-09", "commits": 4, "additions": 1379, "deletions": 1063}, {"month": "2026-10", "commits": 6, "additions": 2730, "deletions": 41}, {"month": "2026-11", "commits": 2, "additions": 208, "deletions": 9}, {"month": "2026-12", "commits": 1, "additions": 23, "deletions": 1}], "Udit Gaurav": [{"month": "2026-10", "commits": 1, "additions": 113, "deletions": 32}, {"month": "2026-11", "commits": 9, "additions": 1675, "deletions": 39}, {"month": "2026-12", "commits": 1, "additions": 13, "deletions": 5}], "Daniel Song": [{"month": "2026-10", "commits": 3, "additions": 86, "deletions": 11}, {"month": "2026-11", "commits": 7, "additions": 475, "deletions": 23}, {"month": "2026-12", "commits": 1, "additions": 45, "deletions": 21}], "Fernando Dourado": [{"month": "2026-09", "commits": 4, "additions": 24, "deletions": 0}, {"month": "2026-10", "commits": 4, "additions": 34, "deletions": 48}, {"month": "2026-12", "commits": 2, "additions": 6, "deletions": 32}], "vaibhav.ladia": [{"month": "2026-09", "commits": 4, "additions": 747, "deletions": 430}, {"month": "2026-10", "commits": 3, "additions": 23949, "deletions": 562}, {"month": "2026-11", "commits": 1, "additions": 586, "deletions": 3}, {"month": "2026-12", "commits": 1, "additions": 1177, "deletions": 7}], "Avni Sharma": [{"month": "2026-09", "commits": 1, "additions": 12, "deletions": 2}, {"month": "2026-10", "commits": 4, "additions": 525, "deletions": 111}, {"month": "2026-11", "commits": 3, "additions": 645, "deletions": 142}], "Abhishek Thamman": [{"month": "2026-09", "commits": 1, "additions": 1, "deletions": 0}, {"month": "2026-10", "commits": 3, "additions": 20, "deletions": 3}, {"month": "2026-11", "commits": 3, "additions": 50, "deletions": 40}, {"month": "2026-12", "commits": 4, "additions": 962, "deletions": 457}], "Ompragash Viswanathan": [{"month": "2026-10", "commits": 4, "additions": 131, "deletions": 7}, {"month": "2026-11", "commits": 2, "additions": 330, "deletions": 8}, {"month": "2026-12", "commits": 4, "additions": 340, "deletions": 22}], "Ryan Taylor": [{"month": "2026-09", "commits": 1, "additions": 164, "deletions": 164}, {"month": "2026-10", "commits": 1, "additions": 56, "deletions": 1}, {"month": "2026-11", "commits": 4, "additions": 1295, "deletions": 1254}, {"month": "2026-12", "commits": 1, "additions": 9, "deletions": 0}], "Ravi": [{"month": "2026-09", "commits": 1, "additions": 29, "deletions": 29}, {"month": "2026-10", "commits": 1, "additions": 1, "deletions": 1}, {"month": "2026-11", "commits": 4, "additions": 71, "deletions": 5}, {"month": "2026-12", "commits": 8, "additions": 272, "deletions": 198}], "Animesh Pathak": [{"month": "2026-09", "commits": 2, "additions": 7445, "deletions": 77}, {"month": "2026-11", "commits": 3, "additions": 586, "deletions": 48}, {"month": "2026-12", "commits": 1, "additions": 4, "deletions": 4}], "Dikshant Mahawar": [{"month": "2026-10", "commits": 4, "additions": 256, "deletions": 154}, {"month": "2026-11", "commits": 1, "additions": 50, "deletions": 0}, {"month": "2026-12", "commits": 3, "additions": 41, "deletions": 30}], "Rohan Bhaumik": [{"month": "2026-09", "commits": 3, "additions": 48, "deletions": 66}, {"month": "2026-10", "commits": 1, "additions": 16, "deletions": 42}, {"month": "2026-11", "commits": 1, "additions": 8, "deletions": 8}, {"month": "2026-12", "commits": 4, "additions": 1061, "deletions": 332}], "Marko Milic": [{"month": "2026-10", "commits": 1, "additions": 6, "deletions": 0}, {"month": "2026-11", "commits": 4, "additions": 106, "deletions": 30}, {"month": "2026-12", "commits": 1, "additions": 1, "deletions": 1}], "Vin\u00edcius Calasans": [{"month": "2026-09", "commits": 2, "additions": 13, "deletions": 1}, {"month": "2026-10", "commits": 1, "additions": 6, "deletions": 0}, {"month": "2026-11", "commits": 1, "additions": 61, "deletions": 17}], "Navneet Khandelwal": [{"month": "2026-09", "commits": 3, "additions": 44, "deletions": 7}, {"month": "2026-11", "commits": 1, "additions": 10, "deletions": 0}], "Vishisht Priyadarshi": [{"month": "2026-11", "commits": 4, "additions": 46, "deletions": 0}], "Ritek Rounak": [{"month": "2026-11", "commits": 4, "additions": 16, "deletions": 34}, {"month": "2026-12", "commits": 1, "additions": 3, "deletions": 3}], "Kiruthika Meena Ravichandran": [{"month": "2026-09", "commits": 1, "additions": 12, "deletions": 0}, {"month": "2026-10", "commits": 1, "additions": 12, "deletions": 0}, {"month": "2026-11", "commits": 2, "additions": 23, "deletions": 0}, {"month": "2026-12", "commits": 1, "additions": 6, "deletions": 0}], "Deepak Prajapati": [{"month": "2026-11", "commits": 3, "additions": 7, "deletions": 54}], "Abhijeet Gupta": [{"month": "2026-09", "commits": 1, "additions": 4, "deletions": 0}, {"month": "2026-10", "commits": 1, "additions": 1, "deletions": 1}, {"month": "2026-11", "commits": 1, "additions": 1, "deletions": 1}, {"month": "2026-12", "commits": 1, "additions": 16, "deletions": 2}], "Kanumuri Jaggarao": [{"month": "2026-10", "commits": 3, "additions": 42, "deletions": 0}], "Dhrubajyoti Chakraborty": [{"month": "2026-10", "commits": 3, "additions": 1240, "deletions": 23}, {"month": "2026-12", "commits": 1, "additions": 61, "deletions": 0}], "Dhiraj Chhawchharia": [{"month": "2026-10", "commits": 3, "additions": 3438, "deletions": 546}, {"month": "2026-12", "commits": 1, "additions": 26, "deletions": 30}], "Magdalena Sano": [{"month": "2026-10", "commits": 3, "additions": 19, "deletions": 7}], "Jeremy Goodrum": [{"month": "2026-10", "commits": 2, "additions": 8, "deletions": 8}, {"month": "2026-11", "commits": 1, "additions": 1, "deletions": 1}], "codepulse": [{"month": "2026-09", "commits": 1, "additions": 1, "deletions": 1}, {"month": "2026-10", "commits": 1, "additions": 17, "deletions": 21}, {"month": "2026-11", "commits": 1, "additions": 44, "deletions": 6}], "Rishikesh Chaudhary": [{"month": "2026-09", "commits": 1, "additions": 6, "deletions": 0}, {"month": "2026-11", "commits": 2, "additions": 16, "deletions": 0}, {"month": "2026-12", "commits": 1, "additions": 14, "deletions": 1}], "Aayush Negi": [{"month": "2026-10", "commits": 1, "additions": 9, "deletions": 0}, {"month": "2026-11", "commits": 2, "additions": 10, "deletions": 1}], "Soumik Ghosh": [{"month": "2026-10", "commits": 1, "additions": 625, "deletions": 0}, {"month": "2026-11", "commits": 1, "additions": 42, "deletions": 4}], "Dasari Kushal Venkata Sai Prasad": [{"month": "2026-10", "commits": 1, "additions": 11, "deletions": 1}, {"month": "2026-11", "commits": 1, "additions": 1, "deletions": 1}], "Sayantan Mondal": [{"month": "2026-09", "commits": 1, "additions": 26, "deletions": 8}, {"month": "2026-11", "commits": 1, "additions": 13, "deletions": 4}], "Guilherme Zanini": [{"month": "2026-10", "commits": 2, "additions": 25, "deletions": 8}], "Soumyajit Das": [{"month": "2026-09", "commits": 1, "additions": 84, "deletions": 24}, {"month": "2026-10", "commits": 1, "additions": 65, "deletions": 15}, {"month": "2026-12", "commits": 2, "additions": 288, "deletions": 6}], "Shivam Choudhary": [{"month": "2026-10", "commits": 2, "additions": 20, "deletions": 0}, {"month": "2026-12", "commits": 2, "additions": 30, "deletions": 0}], "Keshav Goel": [{"month": "2026-09", "commits": 1, "additions": 6, "deletions": 0}, {"month": "2026-10", "commits": 1, "additions": 6, "deletions": 0}], "Yogesh Chauhan": [{"month": "2026-09", "commits": 1, "additions": 72, "deletions": 113}, {"month": "2026-10", "commits": 1, "additions": 8, "deletions": 3}], "Kalpit Kumawat": [{"month": "2026-09", "commits": 1, "additions": 137, "deletions": 122}, {"month": "2026-10", "commits": 1, "additions": 1, "deletions": 1}], "Basava Chandra Mulpuri": [{"month": "2026-09", "commits": 1, "additions": 30, "deletions": 0}, {"month": "2026-10", "commits": 1, "additions": 6, "deletions": 0}], "Keshav Bathla": [{"month": "2026-09", "commits": 2, "additions": 80, "deletions": 13}], "Adithya Viswanathan": [{"month": "2026-10", "commits": 1, "additions": 12, "deletions": 0}, {"month": "2026-11", "commits": 1, "additions": 12, "deletions": 0}], "Nofar Bluestein": [{"month": "2026-09", "commits": 1, "additions": 56, "deletions": 30}, {"month": "2026-11", "commits": 1, "additions": 3, "deletions": 1}], "Shyaam M": [{"month": "2026-11", "commits": 2, "additions": 143, "deletions": 0}, {"month": "2026-12", "commits": 2, "additions": 64, "deletions": 0}], "Sundeep Attaluri": [{"month": "2026-11", "commits": 2, "additions": 56, "deletions": 11}], "Atulraj Rajeev Ranjan Sinha": [{"month": "2026-11", "commits": 2, "additions": 12, "deletions": 0}], "Vinayak Bhardwaj": [{"month": "2026-11", "commits": 1, "additions": 91, "deletions": 120}, {"month": "2026-12", "commits": 1, "additions": 340, "deletions": 8}], "Colin Chartier": [{"month": "2026-11", "commits": 1, "additions": 387, "deletions": 92}], "Thrishank Mure": [{"month": "2026-11", "commits": 1, "additions": 6, "deletions": 0}, {"month": "2026-12", "commits": 2, "additions": 15, "deletions": 11}], "Tapan Karangiya": [{"month": "2026-10", "commits": 1, "additions": 416, "deletions": 0}], "Ashish Raj": [{"month": "2026-10", "commits": 1, "additions": 46, "deletions": 26}], "Rishabh Gupta": [{"month": "2026-10", "commits": 1, "additions": 12, "deletions": 0}], "Omprakash Kumar": [{"month": "2026-10", "commits": 1, "additions": 6, "deletions": 0}], "Tianyi Li": [{"month": "2026-10", "commits": 1, "additions": 264, "deletions": 1}], "L N Pasumarthy Yashaswi": [{"month": "2026-10", "commits": 1, "additions": 78, "deletions": 19}], "Nadia Mayor": [{"month": "2026-10", "commits": 1, "additions": 45, "deletions": 5}], "Harshit Srivastava": [{"month": "2026-10", "commits": 1, "additions": 11, "deletions": 0}], "Muskan Gupta": [{"month": "2026-10", "commits": 1, "additions": 0, "deletions": 12}], "Thomas Hu": [{"month": "2026-10", "commits": 1, "additions": 1218, "deletions": 1363}], "Sarabjyot Singh": [{"month": "2026-10", "commits": 1, "additions": 625, "deletions": 447}], "Bilal Al-Shahwany": [{"month": "2026-10", "commits": 1, "additions": 17, "deletions": 7}], "Shibam Dhar": [{"month": "2026-09", "commits": 1, "additions": 2023, "deletions": 0}], "Mohd Faiz": [{"month": "2026-09", "commits": 1, "additions": 1, "deletions": 1}], "Ishan Gude": [{"month": "2026-09", "commits": 1, "additions": 6, "deletions": 0}], "Bussa Aditya Naga Sai Laxman": [{"month": "2026-09", "commits": 1, "additions": 4, "deletions": 0}], "Adarsh Kumar": [{"month": "2026-09", "commits": 1, "additions": 273, "deletions": 6}, {"month": "2026-12", "commits": 3, "additions": 1554, "deletions": 3}], "Vikyath Harekal": [{"month": "2026-09", "commits": 1, "additions": 10, "deletions": 18}], "Himanshu Sharma": [{"month": "2026-09", "commits": 1, "additions": 121, "deletions": 70}], "Aleksa Buha": [{"month": "2026-09", "commits": 1, "additions": 4, "deletions": 4}], "Prateek Mittal": [{"month": "2026-11", "commits": 1, "additions": 5, "deletions": 0}], "Hemanth Kumar Mantri": [{"month": "2026-11", "commits": 1, "additions": 7, "deletions": 0}], "Ankush Chatterjee": [{"month": "2026-11", "commits": 1, "additions": 69, "deletions": 1}], "Luis Sanchez": [{"month": "2026-11", "commits": 1, "additions": 518, "deletions": 3}, {"month": "2026-12", "commits": 2, "additions": 82, "deletions": 15}], "Tirth Gada": [{"month": "2026-11", "commits": 1, "additions": 17, "deletions": 31}], "Ivan Mijailovic": [{"month": "2026-11", "commits": 1, "additions": 6, "deletions": 0}], "Vasu Aggarwal": [{"month": "2026-11", "commits": 1, "additions": 12, "deletions": 21}], "harness-fme-cosmos": [{"month": "2026-12", "commits": 65, "additions": 9054, "deletions": 10841}], "Emmanuel Zamora": [{"month": "2026-12", "commits": 1, "additions": 1581, "deletions": 81}], "Abhay Ganvir": [{"month": "2026-12", "commits": 1, "additions": 210, "deletions": 10}], "Harley": [{"month": "2026-12", "commits": 21, "additions": 2185, "deletions": 2103}], "Shovit Raj": [{"month": "2026-12", "commits": 2, "additions": 2197, "deletions": 2107}], "Mobasshir Ali": [{"month": "2026-12", "commits": 1, "additions": 32, "deletions": 0}], "Chirag S": [{"month": "2026-12", "commits": 1, "additions": 13, "deletions": 0}], "Chandrakanth Bapanpally": [{"month": "2026-12", "commits": 1, "additions": 7, "deletions": 0}], "Vikram Sahu": [{"month": "2026-12", "commits": 2, "additions": 18, "deletions": 2}], "harness-ai-cosmos": [{"month": "2026-12", "commits": 1, "additions": 0, "deletions": 4}], "Himanshu Agrawal": [{"month": "2026-12", "commits": 2, "additions": 176, "deletions": 2}], "Nicholas Alteen": [{"month": "2026-12", "commits": 1, "additions": 5, "deletions": 2}], "Gaston Thea": [{"month": "2026-12", "commits": 1, "additions": 0, "deletions": 0}], "Rahul Pal": [{"month": "2026-12", "commits": 1, "additions": 42, "deletions": 4}], "Akshit Agrawal": [{"month": "2026-12", "commits": 1, "additions": 142, "deletions": 40}], "Naman Talaycha": [{"month": "2026-12", "commits": 1, "additions": 6, "deletions": 0}], "Eppalapalli Abhipranav": [{"month": "2026-12", "commits": 1, "additions": 3, "deletions": 3}], "Chitraksh Sureka": [{"month": "2026-12", "commits": 1, "additions": 34, "deletions": 5}], "Gargi -": [{"month": "2026-12", "commits": 1, "additions": 30, "deletions": 5}], "adithya.obilisetty": [{"month": "2026-12", "commits": 2, "additions": 9951, "deletions": 188}]}};
+
+const $ = (sel) => document.querySelector(sel);
+const fmt = (n) => n.toLocaleString('en-US');
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// Some contributors only ever committed under a dotted username
+// (e.g. "ambuj.lal") rather than a real display name -- show those as
+// "Ambuj Lal" everywhere a name is displayed, instead of the raw git
+// author string. Used for every name/author shown on the page, not just
+// the spotlighted-contributor sections, so names are consistent throughout.
+function humanize(name){
+  if (/^[a-z]+(\.[a-z]+)+$/.test(name)) {
+    return name.split('.').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+  return name;
+}
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function toISO(d){ return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
+
+// ---------- header / stats ----------
+document.getElementById('asof').textContent = `Snapshot as of ${DATA.generated_at}`;
+
+const totalAdd = DATA.contributors.reduce((s,c)=>s+c.additions,0);
+const totalDel = DATA.contributors.reduce((s,c)=>s+c.deletions,0);
+const spanDays = (new Date(DATA.date_range.max) - new Date(DATA.date_range.min)) / 86400000 + 1;
+const avgPerWeek = DATA.total_commits / Math.max(1, spanDays/7);
+
+const stats = [
+  { label: 'Commits (main)', value: fmt(DATA.total_commits) },
+  { label: 'Contributors', value: fmt(DATA.total_contributors) },
+  { label: 'Avg commits / week', value: avgPerWeek.toFixed(1) },
+  { label: 'Lines changed', value: `+${fmt(totalAdd)}`, unit2: `-${fmt(totalDel)}` },
+];
+$('#stats').innerHTML = stats.map(s => `
+  <div class="stat">
+    <div class="label">${s.label}</div>
+    <div class="value">${s.value}${s.unit2 ? ` <span class="unit" style="color:var(--div-neg)">${s.unit2}</span>` : ''}</div>
+  </div>
+`).join('');
+
+document.getElementById('footnote').innerHTML =
+  `Scoped to Harness identities: contributors are kept if any commit-email they’ve used is on a <span class="mono">harness.io</span> (sub)domain. ${DATA.excluded_count} commits from ${DATA.excluded_identities.length} non-Harness identities — GitBook staff and an external contractor writing directly in the GitBook editor, plus the GitHub Actions bot — are excluded from every panel above. ` +
+  `Built from <span class="mono">git log main</span> on ${DATA.generated_at}. ` +
+  `Visible history on <span class="mono">main</span> starts ${DATA.date_range.min} — earlier history isn’t present in this branch/clone, ` +
+  `so the calendar above is mostly empty before that date. Contributor identities are merged by commit email (and by matching display name across emails, e.g. a person’s GitHub-noreply address vs. their Harness one). ` +
+  `PR vs. CR is a validated split by how a change actually got merged, not just a text guess: <span class="mono">PR</span> = docs-as-code, merged through git review — squash-merge commits ending in <span class="mono">(#123)</span>, or real two-parent “Merge pull request #123…” commits, credited to the actual branch author rather than whoever clicked merge. <span class="mono">CR</span> = authored in GitBook’s own editor and synced straight to <span class="mono">main</span> with no git PR at all — either a numbered change (<span class="mono">GITBOOK-123:</span>, one commit per GitBook change request) or a bulk “GitBook: Export…”/“GITBOOK-SITE:” sync covering several pages at once. The two checks run in that order (GitBook’s own prefix wins) so a GitBook commit that incidentally falls inside a PR branch’s history isn’t miscounted as code review. ${DATA.pr_cr_summary.other} commits (bot maintenance, ad-hoc pushes) matched neither and aren’t broken out as their own row here. PR/CR counts are ${DATA.pr_cr_summary.pr + DATA.pr_cr_summary.cr} distinct reviewed changes, not raw commits — a multi-commit PR branch counts once — so they won’t add up to the commit totals in the Contributors panel above.`;
+
+// ---------- calendar heatmap ----------
+(function(){
+  const svg = document.getElementById('cal-svg');
+  const cell = 11, gap = 3, leftPad = 28, topPad = 16;
+  const start = new Date(DATA.calendar_range.start + 'T00:00:00Z');
+  const end = new Date(DATA.calendar_range.end + 'T00:00:00Z');
+  // back up start to the previous Sunday
+  const startSunday = new Date(start);
+  startSunday.setUTCDate(start.getUTCDate() - start.getUTCDay());
+
+  const days = [];
+  let d = new Date(startSunday);
+  while (d <= end) { days.push(new Date(d)); d.setUTCDate(d.getUTCDate()+1); }
+  const weeks = Math.ceil(days.length / 7);
+  const width = leftPad + weeks*(cell+gap) + 4;
+  const height = topPad + 7*(cell+gap) + 4;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+
+  const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  [1,3,5].forEach(i=>{
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', leftPad - 6); t.setAttribute('y', topPad + i*(cell+gap) + cell - 2);
+    t.setAttribute('text-anchor','end');
+    t.textContent = dow[i];
+    svg.appendChild(t);
+  });
+
+  function level(n){
+    if (!n) return 0;
+    if (n <= 3) return 1;
+    if (n <= 15) return 2;
+    if (n <= 40) return 3;
+    return 4;
+  }
+  const seqVar = ['--seq-0','--seq-1','--seq-2','--seq-3','--seq-5'];
+
+  let lastMonth = -1;
+  days.forEach((day, i) => {
+    const col = Math.floor(i/7), row = i % 7;
+    const x = leftPad + col*(cell+gap), y = topPad + row*(cell+gap);
+    if (row === 0) {
+      const m = day.getUTCMonth();
+      if (m !== lastMonth && day >= start) {
+        const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x', x); t.setAttribute('y', topPad - 5);
+        t.textContent = monthNames[m];
+        svg.appendChild(t);
+        lastMonth = m;
+      }
+    }
+    if (day < start || day > end) return;
+    const iso = toISO(day);
+    const n = DATA.calendar[iso] || 0;
+    const lvl = level(n);
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x', x); rect.setAttribute('y', y);
+    rect.setAttribute('width', cell); rect.setAttribute('height', cell);
+    rect.setAttribute('rx', 2);
+    rect.setAttribute('class', 'cal-cell');
+    rect.style.fill = `var(${seqVar[lvl]})`;
+    rect.addEventListener('mouseenter', (e) => {
+      const tip = document.getElementById('cal-tip');
+      tip.textContent = `${n} commit${n===1?'':'s'} · ${iso}`;
+      const r = svg.getBoundingClientRect();
+      tip.style.left = (r.left + x + cell/2 - r.left) + 'px';
+      tip.style.top = (y) + 'px';
+      tip.style.opacity = 1;
+    });
+    rect.addEventListener('mouseleave', () => { document.getElementById('cal-tip').style.opacity = 0; });
+    svg.appendChild(rect);
+  });
+})();
+
+// ---------- individual (spotlight) contribution calendars + weekly trend ----------
+(function(){
+  const SPOTLIGHT = [
+    'Richard Black', 'Austin Lai', 'Ambuj Lal', 'Abhijeet Sharma', 'Vishal Vishwaroop',
+    'Krishnamoorthy Hegde', 'Smriti Satyanarayana', 'Amrutha Bhat', 'Arpit Agrawal',
+    'Anubhuti Khare', 'Divya Shree', 'Ashutosh Bhadauriya', 'Satyam Kumar Thakur',
+    'Deena Kiran', 'Ashok Nayak', 'Aayushi Sinha', 'Sinchana', 'Aswin', 'Sayanta',
+    'Vaibhav Ladia', 'Geertjan Wielenga',
+  ];
+
+  function norm(s){
+    return s.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  }
+
+  // Two words "match" if identical, or -- for longer words only -- one is a
+  // prefix of the other. The length-4+ guard keeps a single-letter middle
+  // initial (e.g. the "H"/"S" in "Divya Shree H S") from trivially matching
+  // any target word that happens to start with that same letter.
+  function wordMatch(tw, cw){
+    if (tw === cw) return true;
+    if (tw.length >= 4 && cw.length >= 4 && (cw.startsWith(tw) || tw.startsWith(cw))) return true;
+    return false;
+  }
+
+  function resolve(label){
+    const target = norm(label);
+    const targetJoined = target.join(' ');
+    const candidates = DATA.contributors || [];
+    // exact match first
+    let exact = candidates.find(c => norm(c.name).join(' ') === targetJoined);
+    if (exact) return exact;
+    // fuzzy: every target word found among candidate's words
+    let best = null;
+    for (const c of candidates) {
+      const words = norm(c.name);
+      const allMatch = target.every(tw => words.some(cw => wordMatch(tw, cw)));
+      if (allMatch) {
+        if (!best || c.commits > best.commits) best = c;
+      }
+    }
+    return best;
+  }
+
+  const start = new Date(DATA.calendar_range.start + 'T00:00:00Z');
+  const end = new Date(DATA.calendar_range.end + 'T00:00:00Z');
+  const startSunday = new Date(start);
+  startSunday.setUTCDate(start.getUTCDate() - start.getUTCDay());
+  const days = [];
+  let dd = new Date(startSunday);
+  while (dd <= end) { days.push(new Date(dd)); dd.setUTCDate(dd.getUTCDate()+1); }
+  const weeks = Math.ceil(days.length / 7);
+
+  const cell = 6, gap = 1.5;
+  const width = weeks*(cell+gap) + 2;
+  const height = 7*(cell+gap) + 2;
+
+  function level(n){
+    if (!n) return 0;
+    if (n <= 3) return 1;
+    if (n <= 15) return 2;
+    if (n <= 40) return 3;
+    return 4;
+  }
+  const seqVar = ['--seq-0','--seq-1','--seq-2','--seq-3','--seq-5'];
+
+  function miniCalSvg(calendar){
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class', 'indiv-cal-svg');
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    days.forEach((day, i) => {
+      if (day < start || day > end) return;
+      const col = Math.floor(i/7), row = i % 7;
+      const x = col*(cell+gap) + 1, y = row*(cell+gap) + 1;
+      const iso = toISO(day);
+      const n = (calendar && calendar[iso]) || 0;
+      const lvl = level(n);
+      const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      rect.setAttribute('x', x); rect.setAttribute('y', y);
+      rect.setAttribute('width', cell); rect.setAttribute('height', cell);
+      rect.setAttribute('rx', 1.3);
+      rect.style.fill = `var(${seqVar[lvl]})`;
+      const title = document.createElementNS('http://www.w3.org/2000/svg','title');
+      title.textContent = `${n} commit${n===1?'':'s'} · ${iso}`;
+      rect.appendChild(title);
+      svg.appendChild(rect);
+    });
+    // The full 12-month grid (same width as the big calendar above) is
+    // wider than a grid card -- wrap it in its own scroller rather than
+    // shrinking cells to illegibility, so it never bleeds into neighboring
+    // cards. Defaults scrolled to the right so the most recent days show.
+    const wrap = document.createElement('div');
+    wrap.className = 'indiv-cal-scroll';
+    wrap.appendChild(svg);
+    return wrap;
+  }
+
+  // Resolve every spotlighted name once, then rank by commit count (unmatched
+  // entries sink to the bottom) -- both the calendar grid and the weekly
+  // sparkline grid below render from this same ordered list.
+  const resolved = SPOTLIGHT.map(label => ({ label, match: resolve(label) }));
+  resolved.sort((a, b) => (b.match ? b.match.commits : -1) - (a.match ? a.match.commits : -1));
+
+  const calGrid = document.getElementById('indiv-cal-grid');
+  resolved.forEach(({ label, match }) => {
+    const card = document.createElement('div');
+    card.className = 'indiv-cal-card';
+    if (!match) {
+      card.innerHTML = `
+        <div class="indiv-cal-head"><span class="indiv-cal-name" title="${label}">${label}</span></div>
+        <div class="indiv-cal-empty">no matching contributor found</div>
+      `;
+      calGrid.appendChild(card);
+      return;
+    }
+    const calendar = (DATA.contributor_calendar && DATA.contributor_calendar[match.name]) || {};
+    const displayName = humanize(match.name);
+    const head = document.createElement('div');
+    head.className = 'indiv-cal-head';
+    head.innerHTML = `<span class="indiv-cal-name" title="${displayName}">${displayName}</span><span class="indiv-cal-total">${fmt(match.commits)}</span>`;
+    card.appendChild(head);
+    const scroller = miniCalSvg(calendar);
+    card.appendChild(scroller);
+    calGrid.appendChild(card);
+    scroller.scrollLeft = scroller.scrollWidth;
+  });
+
+  // ---- weekly trend: all 19 on one chart ----
+  // 19 series is past the point where color alone can carry identity (the
+  // categorical palette is validated safe up to ~7-8 hues), so each series
+  // gets a color+dash-pattern PAIR: 7 colors x 3 dash styles = 21 distinct
+  // combinations, assigned by rank so no two of the 19 share both. Every
+  // point also carries a native tooltip with the exact name/week/value,
+  // so identity never depends on telling two lines apart by eye alone.
+  const matched = resolved.filter(r => r.match);
+  const unmatched = resolved.filter(r => !r.match);
+
+  // ---- contributors by lines changed (same 19, re-ranked) ----
+  // Commit count alone can skew the picture -- someone who lands a few large
+  // PRs can move more code than someone with many small commits. This ranks
+  // the same spotlighted set by total lines changed (additions+deletions)
+  // instead, independent of the commits-ranked order used above.
+  const totalLines = m => m.additions + m.deletions;
+  const byLines = matched.slice().sort((a, b) => totalLines(b.match) - totalLines(a.match));
+  // Bar width uses sqrt(value), not value itself -- Richard Black's lines-
+  // changed total is ~14x the #2 contributor's (one person's initial bulk
+  // GitBook import dwarfs normal docs-eng activity), so a linear scale
+  // would render every other bar as a near-invisible 1-7%-wide sliver.
+  // Same fix, same reasoning as the "Code frequency" chart's own (√ scale)
+  // elsewhere on this page: the number shown is always exact, only the bar
+  // is compressed so rank 2-19 stay visually legible against rank 1.
+  const maxLinesSqrt = Math.max(1, ...byLines.map(r => Math.sqrt(totalLines(r.match))));
+  document.getElementById('lines-leaderboard').innerHTML = byLines.map(({ match }, i) => `
+    <div class="leader-row">
+      <div class="leader-rank">${i+1}</div>
+      <div>
+        <div class="leader-name-row">
+          <span class="leader-name">${humanize(match.name)}</span>
+          <span class="leader-delta">${fmt(match.commits)} commit${match.commits===1?'':'s'} &middot; <span class="add">+${fmt(match.additions)}</span> <span class="del">-${fmt(match.deletions)}</span></span>
+        </div>
+        <div class="leader-bar-track"><div class="leader-bar-fill" style="width:${(Math.sqrt(totalLines(match))/maxLinesSqrt*100).toFixed(1)}%"></div></div>
+      </div>
+      <div class="leader-commits">${fmt(totalLines(match))}</div>
+    </div>
+  `).join('') + unmatched.map(({ label }) => `
+    <div class="leader-row">
+      <div class="leader-rank">&mdash;</div>
+      <div><div class="leader-name-row"><span class="leader-name" style="color:var(--muted); font-style:italic;">${label}</span></div></div>
+      <div class="leader-commits" style="color:var(--muted);">&mdash;</div>
+    </div>
+  `).join('');
+
+  // ---- monthly breakdown of the same ranking, by lines changed ----
+  // Same spotlighted set, same by-lines order as the leaderboard above,
+  // faceted by calendar month so a reader can see WHEN the lines landed,
+  // not just the all-time total. Each cell keeps its number in text ink
+  // (never color-as-data) and carries a single-hue magnitude bar
+  // underneath, scaled to the busiest contributor-month in the whole
+  // matrix so months and people stay comparable to each other.
+  (function(){
+    // Known cases where a contributor-month figure here is a GitBook sync
+    // attribution artifact rather than personal authorship -- verified
+    // against git log directly, not a parsing bug in this script. Keyed by
+    // email (stable across display-name/capitalization changes) so the
+    // flag survives future canonicalization. Each entry's commit(s) stay
+    // counted everywhere else on the page exactly as git recorded them;
+    // this is a footnote, not a data change.
+    const FLAGGED_MONTHLY = {
+      'vaibhav.ladia@harness.io': {
+        month: '2026-10',
+        note: "Vaibhav Ladia's Oct '26 figure is almost entirely one commit (164 files, +23,628 lines) that GitBook's sync bot stamped with his name -- a bulk space sync, not personal authorship.",
+      },
+    };
+
+    // This table's own row order: the same by-lines ranking as the
+    // leaderboard above, except Vaibhav Ladia is pinned just above the
+    // unmatched rows (e.g. Geertjan Wielenga) instead of ranked by his raw
+    // lines-changed total -- per the flagged note above, his Oct '26 figure
+    // is overwhelmingly a bulk GitBook sync artifact, not organic monthly
+    // activity, so ranking him by it here overstates his month-by-month
+    // presence. Only this table is reordered; "Doc Eng - Contributors by
+    // lines changed" above keeps the unmodified byLines order.
+    const monthlyRows = byLines.filter(r => r.match.email !== 'vaibhav.ladia@harness.io')
+      .concat(byLines.filter(r => r.match.email === 'vaibhav.ladia@harness.io'));
+
+    const allMonths = new Set();
+    monthlyRows.forEach(({ match }) => {
+      (DATA.contributor_monthly?.[match.name] || []).forEach(m => allMonths.add(m.month));
+    });
+    const months = Array.from(allMonths).sort();
+    const monthLabel = (mk) => {
+      const [y, m] = mk.split('-');
+      return `${monthNames[parseInt(m, 10) - 1]} '${y.slice(2)}`;
+    };
+    const monthlyByName = {};
+    monthlyRows.forEach(({ match }) => {
+      const byMonth = {};
+      (DATA.contributor_monthly?.[match.name] || []).forEach(m => { byMonth[m.month] = m; });
+      monthlyByName[match.name] = byMonth;
+    });
+    const cellLines = (name, mk) => {
+      const cell = monthlyByName[name][mk];
+      return cell ? cell.additions + cell.deletions : 0;
+    };
+
+    const headRow = `<tr><th class="ml-name-th">Contributor</th>${
+      months.map(mk => `<th>${monthLabel(mk)}</th>`).join('')
+    }</tr>`;
+
+    // Each row's bar scales to that CONTRIBUTOR's own busiest month, not a
+    // matrix-wide max -- a single outlier month (e.g. an initial vendor
+    // import) would otherwise flatten every other bar in the table to a
+    // hairline. This mirrors the trend chart's own filtered-subset rescale
+    // above: the number is always exact; only the bar is relative.
+    const bodyRows = monthlyRows.map(({ match }) => {
+      const rowMax = Math.max(1, ...months.map(mk => cellLines(match.name, mk)));
+      const cells = months.map(mk => {
+        const cell = monthlyByName[match.name][mk];
+        const v = cell ? cell.additions + cell.deletions : 0;
+        if (!v) return `<td class="ml-cell"><span class="ml-val ml-empty">&ndash;</span></td>`;
+        const pct = (v / rowMax * 100).toFixed(1);
+        const tip = `${fmt(cell.commits)} commit${cell.commits===1?'':'s'} · +${fmt(cell.additions)} -${fmt(cell.deletions)} · ${monthLabel(mk)}`;
+        return `<td class="ml-cell" title="${tip}">
+          <div class="ml-cell-inner">
+            <span class="ml-val">${fmt(v)}</span>
+            <div class="ml-bar-track"><div class="ml-bar-fill" style="width:${pct}%"></div></div>
+          </div>
+        </td>`;
+      }).join('');
+      const flag = FLAGGED_MONTHLY[match.email];
+      const nameLabel = flag
+        ? `${humanize(match.name)}<sup class="ml-flag" title="${flag.note}">*</sup>`
+        : humanize(match.name);
+      return `<tr><td class="ml-name-cell">${nameLabel}</td>${cells}</tr>`;
+    }).join('') + unmatched.map(({ label }) => `
+      <tr>
+        <td class="ml-name-cell" style="color:var(--muted); font-style:italic; font-weight:400;">${label}</td>
+        ${months.map(() => `<td class="ml-cell"><span class="ml-val ml-empty">&mdash;</span></td>`).join('')}
+      </tr>
+    `).join('');
+
+    document.getElementById('monthly-lines-table').innerHTML = headRow + bodyRows;
+
+    // Render the flagged footnote(s) below the table -- only for names
+    // actually present in this spotlighted set, so the note disappears on
+    // its own if SPOTLIGHT ever changes.
+    const activeFlags = monthlyRows
+      .map(({ match }) => FLAGGED_MONTHLY[match.email])
+      .filter(Boolean);
+    const noteEl = document.getElementById('monthly-lines-flag-note');
+    if (activeFlags.length) {
+      noteEl.textContent = activeFlags.map(f => `* ${f.note}`).join('  ');
+      noteEl.style.display = '';
+    }
+  })();
+
+  const trendColors = ['--c1','--c2','--c3','--c4','--c5','--c6','--c7'];
+  const dashStyles = [null, '5,3', '1.5,2.5'];
+  const dashNames = ['solid', 'dashed', 'dotted'];
+  const trendWeeks = DATA.weekly_activity.map(w => w.week);
+
+  // Color/dash identity is assigned once, by each person's fixed rank in the
+  // full spotlighted list -- filtering below only ever subsets which of
+  // these pre-assigned series get drawn, never reassigns a color by the
+  // filtered subset's order (color follows the entity, never its rank).
+  const series = matched.map(({ match }, i) => {
+    const byWeek = {};
+    (((DATA.contributor_weekly && DATA.contributor_weekly[match.name]) || [])).forEach(p => byWeek[p.week] = p.commits);
+    return {
+      name: humanize(match.name),
+      total: match.commits,
+      vals: trendWeeks.map(w => byWeek[w] || 0),
+      color: trendColors[i % trendColors.length],
+      dash: dashStyles[Math.floor(i / trendColors.length) % dashStyles.length],
+      dashLabel: dashNames[Math.floor(i / trendColors.length) % dashNames.length],
+    };
+  });
+
+  const svg = document.getElementById('trend-svg');
+  const legendEl = document.getElementById('trend-legend');
+  const resetBtn = document.getElementById('trend-reset');
+  const subEl = document.getElementById('trend-sub');
+  const W = 1000, H = 420, padL = 36, padR = 14, padT = 12, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const x = i => padL + (trendWeeks.length===1 ? plotW/2 : i/(trendWeeks.length-1)*plotW);
+
+  // null = show everyone (default). A Set = the filtered subset currently
+  // picked from the legend -- click a name to isolate it, click more names
+  // to add them for comparison, click an active one again to drop it (an
+  // empty result reverts to "everyone"). The Y axis rescales to whatever is
+  // actually on screen, since the whole point of filtering down is to see
+  // one or two people's individual week-to-week commits clearly instead of
+  // squashed near zero under the busiest contributor's line.
+  let activeNames = null;
+
+  function renderTrend(){
+    const activeSeries = activeNames === null ? series : series.filter(s => activeNames.has(s.name));
+    const maxC = Math.max(1, ...activeSeries.flatMap(s => s.vals));
+    const y = v => padT + plotH - (v/maxC)*plotH;
+
+    let svgHtml = '';
+    for (let g=0; g<=4; g++){
+      const gy = padT + plotH - g/4*plotH;
+      svgHtml += `<line class="gridline" x1="${padL}" x2="${W-padR}" y1="${gy}" y2="${gy}" />`;
+      svgHtml += `<text class="axis-label" x="${padL-8}" y="${gy+3}" text-anchor="end">${Math.round(g/4*maxC)}</text>`;
+    }
+    trendWeeks.forEach((w,i) => {
+      const anchor = i===0 ? 'start' : (i===trendWeeks.length-1 ? 'end' : 'middle');
+      svgHtml += `<text class="axis-label" x="${x(i)}" y="${H-8}" text-anchor="${anchor}">${w.slice(5)}</text>`;
+    });
+    activeSeries.forEach(s => {
+      const pts = s.vals.map((v,i) => `${x(i)},${y(v)}`).join(' ');
+      const dashAttr = s.dash ? ` stroke-dasharray="${s.dash}"` : '';
+      svgHtml += `<polyline points="${pts}" fill="none" stroke="var(${s.color})" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${dashAttr} />`;
+      s.vals.forEach((v,i) => {
+        svgHtml += `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="var(${s.color})"><title>${s.name}: ${v} commit${v===1?'':'s'} · week of ${trendWeeks[i]}</title></circle>`;
+      });
+    });
+    svg.innerHTML = svgHtml;
+
+    legendEl.innerHTML = series.map(s => {
+      const isInactive = activeNames !== null && !activeNames.has(s.name);
+      return `
+        <span class="item pickable${isInactive ? ' inactive' : ''}" data-name="${s.name}" tabindex="0" role="button"
+              title="${isInactive ? 'Click to add to filter' : 'Click to filter'} &middot; ${s.dashLabel} line">
+          <svg class="swatch-line" width="16" height="8" viewBox="0 0 16 8">
+            <line x1="0" y1="4" x2="16" y2="4" stroke="var(${s.color})" stroke-width="2.2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} />
+          </svg>
+          ${s.name}
+        </span>
+      `;
+    }).join('') + unmatched.map(({ label }) => `
+      <span class="item" style="color:var(--muted); font-style:italic;">${label} (no match)</span>
+    `).join('');
+
+    if (activeNames === null) {
+      resetBtn.style.display = 'none';
+      subEl.textContent = 'Commits per week · doc engineers, ranked by total commits';
+    } else {
+      resetBtn.style.display = '';
+      const shown = activeSeries.map(s => s.name).join(', ');
+      subEl.textContent = `Commits per week · showing ${activeSeries.length} of ${series.length}: ${shown}`;
+    }
+  }
+
+  function toggleName(name){
+    if (activeNames === null) {
+      activeNames = new Set([name]);
+    } else if (activeNames.has(name)) {
+      activeNames.delete(name);
+      if (activeNames.size === 0) activeNames = null;
+    } else {
+      activeNames.add(name);
+    }
+    renderTrend();
+  }
+
+  legendEl.addEventListener('click', e => {
+    const item = e.target.closest('.item.pickable');
+    if (!item) return;
+    toggleName(item.getAttribute('data-name'));
+  });
+  legendEl.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const item = e.target.closest('.item.pickable');
+    if (!item) return;
+    e.preventDefault();
+    toggleName(item.getAttribute('data-name'));
+  });
+  resetBtn.addEventListener('click', () => { activeNames = null; renderTrend(); });
+
+  renderTrend();
+})();
+
+// ---------- contributors leaderboard (all contributors) ----------
+(function(){
+  const all = DATA.contributors;
+  const maxCommits = all[0].commits;
+  $('#leaderboard').innerHTML = all.map((c, i) => `
+    <div class="leader-row">
+      <div class="leader-rank">${i+1}</div>
+      <div>
+        <div class="leader-name-row">
+          <span class="leader-name">${humanize(c.name)}</span>
+        </div>
+        <div class="leader-bar-track"><div class="leader-bar-fill" style="width:${(c.commits/maxCommits*100).toFixed(1)}%"></div></div>
+      </div>
+      <div class="leader-commits">${c.commits}</div>
+    </div>
+  `).join('');
+  document.getElementById('contrib-sub').innerHTML =
+    `All ${all.length} contributors, ranked by commits to <span class="mono">main</span>`;
+})();
+
+// ---------- PR vs CR leaderboard (validated: docs-as-code review vs GitBook UI sync) ----------
+(function(){
+  const board = DATA.pr_cr_leaderboard || [];
+  if (!board.length) {
+    document.getElementById('pr-leaderboard').innerHTML = `<p class="card-sub">No PR or CR activity detected.</p>`;
+    return;
+  }
+  const max = Math.max(...board.map(b => b.total));
+  $('#pr-leaderboard').innerHTML = board.map((c, i) => `
+    <div class="leader-row">
+      <div class="leader-rank">${i+1}</div>
+      <div>
+        <div class="leader-name-row">
+          <span class="leader-name">${humanize(c.name)}</span>
+        </div>
+        <div class="leader-bar-track">
+          <div class="leader-bar-fill pr" style="width:${(c.pr/max*100).toFixed(1)}%"></div>
+          <div class="leader-bar-fill cr" style="width:${(c.cr/max*100).toFixed(1)}%"></div>
+        </div>
+        <div class="leader-breakdown"><span class="n-pr">${c.pr} PR</span>${c.pr===1?'':'s'} &middot; <span class="n-cr">${c.cr} CR</span>${c.cr===1?'':'s'}${c.other ? ` &middot; ${c.other} direct` : ''}</div>
+      </div>
+      <div class="leader-commits">${c.total}</div>
+    </div>
+  `).join('');
+  const s = DATA.pr_cr_summary;
+  document.getElementById('pr-sub').innerHTML =
+    `${s.pr} PRs (docs-as-code) + ${s.cr} CRs (GitBook UI) detected &middot; ranked by author`;
+})();
+
+// ---------- recent PR / CR activity ----------
+(function(){
+  const list = DATA.pr_cr_recent || [];
+  if (!list.length) {
+    document.getElementById('pr-recent').innerHTML = `<p class="card-sub">None detected.</p>`;
+    return;
+  }
+  const dayFmt = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  $('#pr-recent').innerHTML = list.map(p => `
+    <div class="pr-row">
+      <div class="pr-row-top">
+        <span class="pr-title"><span class="pr-badge ${p.kind.toLowerCase()}">${p.kind}</span>${p.number !== null && p.number !== undefined ? `<span class="pr-num">#${p.number}</span> ` : ''}${p.title}</span>
+        <span class="pr-delta"><span class="add">+${fmt(p.additions)}</span> <span class="del">-${fmt(p.deletions)}</span></span>
+      </div>
+      <div class="pr-meta"><span class="author">${humanize(p.author)}</span> &middot; ${dayFmt(p.day)}${p.gh_number ? ` &middot; GitHub #${p.gh_number}` : ''}</div>
+    </div>
+  `).join('');
+  document.getElementById('pr-recent-sub').innerHTML =
+    `Most recent pull requests and GitBook change requests merged to <span class="mono">main</span>`;
+})();
+
+// ---------- commit activity (weekly counts) ----------
+(function(){
+  const svg = document.getElementById('activity-svg');
+  const weeks = DATA.weekly_activity;
+  const W = 460, H = 160, padL = 30, padR = 10, padT = 10, padB = 24;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxV = Math.max(1, ...weeks.map(w=>w.commits));
+  const bw = plotW / weeks.length * 0.6;
+
+  let html = '';
+  for (let g=0; g<=3; g++){
+    const gy = padT + plotH - g/3*plotH;
+    html += `<line class="gridline" x1="${padL}" x2="${W-padR}" y1="${gy}" y2="${gy}" />`;
+    html += `<text class="axis-label" x="${padL-6}" y="${gy+3}" text-anchor="end">${Math.round(g/3*maxV)}</text>`;
+  }
+  weeks.forEach((w,i) => {
+    const cx = padL + (i+0.5)/weeks.length*plotW;
+    const h = w.commits/maxV*plotH;
+    html += `<rect x="${cx-bw/2}" y="${padT+plotH-h}" width="${bw}" height="${h}" rx="2" fill="var(--accent)" />`;
+    html += `<text class="axis-label" x="${cx}" y="${H-6}" text-anchor="middle">${w.week.slice(5)}</text>`;
+  });
+  svg.innerHTML = html;
+})();
+
+// ---------- code frequency (sqrt scale, diverging) ----------
+(function(){
+  const svg = document.getElementById('freq-svg');
+  const weeks = DATA.weekly_activity;
+  const W = 460, H = 200, padL = 40, padR = 10, padT = 10, padB = 24;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const mid = padT + plotH/2;
+  const maxV = Math.max(1, ...weeks.map(w=>Math.sqrt(w.additions)), ...weeks.map(w=>Math.sqrt(w.deletions)));
+  const bw = plotW / weeks.length * 0.5;
+
+  let html = `<line class="zero-line" x1="${padL}" x2="${W-padR}" y1="${mid}" y2="${mid}" />`;
+  weeks.forEach((w,i) => {
+    const cx = padL + (i+0.5)/weeks.length*plotW;
+    const ah = (Math.sqrt(w.additions)/maxV) * (plotH/2);
+    const dh = (Math.sqrt(w.deletions)/maxV) * (plotH/2);
+    html += `<rect x="${cx-bw/2}" y="${mid-ah}" width="${bw}" height="${ah}" rx="2" fill="var(--div-pos)" />`;
+    html += `<rect x="${cx-bw/2}" y="${mid}" width="${bw}" height="${dh}" rx="2" fill="var(--div-neg)" />`;
+    html += `<text class="axis-label" x="${cx}" y="${H-6}" text-anchor="middle">${w.week.slice(5)}</text>`;
+  });
+  html += `<text class="axis-label" x="${padL-6}" y="${padT+8}" text-anchor="end">+</text>`;
+  html += `<text class="axis-label" x="${padL-6}" y="${H-padB-4}" text-anchor="end">−</text>`;
+  svg.innerHTML = html;
+})();
+</script>

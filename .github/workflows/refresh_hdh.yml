@@ -1,0 +1,86 @@
+name: Refresh HDH dashboard
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Force a full Git-history recompute
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore HDH cache
+        uses: actions/cache@v4
+        with:
+          path: .state/hdh
+          key: hdh-dashboard-${{ github.run_id }}
+          restore-keys: hdh-dashboard-
+      - name: Configure Harness Git credentials
+        env:
+          HARNESS_API_KEY: ${{ secrets.HARNESS_API_KEY }}
+        run: |
+          cat > "$RUNNER_TEMP/harness-git-credential.sh" <<'SH'
+          #!/bin/sh
+          if [ "$1" = get ]; then
+            echo "username=x-token-auth"
+            echo "password=$HARNESS_API_KEY"
+          fi
+          SH
+          chmod 700 "$RUNNER_TEMP/harness-git-credential.sh"
+          git config --global credential.https://git0.harness.io.helper "$RUNNER_TEMP/harness-git-credential.sh"
+      - name: Clone and fetch harness-developer-hub
+        env:
+          HARNESS_API_KEY: ${{ secrets.HARNESS_API_KEY }}
+        run: |
+          if [ ! -d harness-developer-hub/.git ]; then
+            git clone --no-tags https://git0.harness.io/l7B_kbSEQD2wjrM7PShm5w/PROD/Harness_Commons/harness-developer-hub.git
+          fi
+          git -C harness-developer-hub fetch origin
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Refresh HDH Git metrics
+        run: |
+          mkdir -p .state/hdh
+          cd harness-developer-hub
+          python3 "$GITHUB_WORKSPACE/scripts/hdh/refresh_data.py" \
+            --out "$GITHUB_WORKSPACE/.state/hdh/dashboard_data.json" \
+            --state "$GITHUB_WORKSPACE/.state/hdh/state.json" \
+            ${{ inputs.full == true && '--full' || '' }}
+      - name: Validate HDH data
+        run: python3 scripts/hdh/validate_data.py .state/hdh/dashboard_data.json
+      - name: Build HDH dashboard
+        run: |
+          python3 scripts/hdh/build_page.py \
+            --template hdh-dashboard/page.html \
+            --data .state/hdh/dashboard_data.json \
+            --out index.html
+      - name: Validate HDH dashboard
+        run: python3 scripts/validate_dashboard.py index.html --dashboard hdh
+      - name: Publish changed snapshot
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "Dashboard is unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Refresh HDH dashboard"
+          git push
+      - name: Trigger Pages deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run "Deploy GitHub Pages" --ref main
