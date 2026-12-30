@@ -1076,7 +1076,7 @@ document.getElementById('footnote').innerHTML =
       <div class="leader-rank">${i+1}</div>
       <div>
         <div class="leader-name-row">
-          <span class="leader-name">${humanize(c.name)}</span>
+          <span class="leader-name${cosmosAgentClass(c.name)}">${humanize(c.name)}</span>
         </div>
         <div class="leader-bar-track"><div class="leader-bar-fill" style="width:${(c.commits/maxCommits*100).toFixed(1)}%"></div></div>
       </div>
