@@ -24,6 +24,7 @@
     /* categorical (contributors) */
     --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
     --c5: #e87ba4; --c6: #4a3aa7; --c7: #1a9e9e; --cx: #b9b7ae;
+    --agent: #177245;
 
     /* diverging (code frequency) */
     --div-pos: #2a78d6; --div-neg: #e34948; --div-mid: #c3c2b7;
@@ -50,6 +51,7 @@
       --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
       --c5: #d55181; --c6: #9085e9; --c7: #0e9f9f; --cx: #55544e;
       --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+      --agent: #55d187;
     }
   }
   :root[data-theme="dark"] .viz-root {
@@ -73,6 +75,7 @@
     --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
     --c5: #d55181; --c6: #9085e9; --c7: #0e9f9f; --cx: #55544e;
     --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+    --agent: #55d187;
   }
 
   * { box-sizing: border-box; }
@@ -419,6 +422,7 @@
     border-top: 1px solid var(--border);
     padding-top: 14px;
   }
+  .viz-root .cosmos-agent { color: var(--agent); font-style: italic; }
 </style>
 
 <div class="viz-root" id="root">
@@ -440,7 +444,7 @@
   <div class="stats" id="stats"></div>
 
   <div class="card" id="cosmos-agent-caveat">
-    <p class="card-sub" style="margin:0"><strong>Caveat:</strong> commits and PRs attributed to <span class="mono">Harley</span> and <span class="mono">harness-fme-cosmos</span> are run by Cosmos agents.</p>
+    <p class="card-sub" style="margin:0"><strong>Caveat:</strong> commits and PRs attributed to <span class="mono cosmos-agent">Harley</span> and <span class="mono cosmos-agent">harness-fme-cosmos</span> are run by Cosmos agents.</p>
   </div>
 
   <div class="card">
@@ -503,7 +507,7 @@
   <div class="grid-2">
     <div class="card">
       <h2>Commit activity</h2>
-      <p class="card-sub">Commits per week &middot; includes <span class="mono">Harley</span> and <span class="mono">harness-fme-cosmos</span></p>
+      <p class="card-sub">Commits per week &middot; includes <span class="mono cosmos-agent">Harley</span> and <span class="mono cosmos-agent">harness-fme-cosmos</span></p>
       <svg class="chart-svg" id="activity-svg" viewBox="0 0 460 160"></svg>
     </div>
     <div class="card">
@@ -555,6 +559,10 @@ function humanize(name){
   }
   return name;
 }
+
+const COSMOS_AGENTS = new Set(['Harley', 'harness-fme-cosmos']);
+const isCosmosAgent = name => COSMOS_AGENTS.has(name);
+const cosmosAgentClass = name => isCosmosAgent(name) ? ' cosmos-agent' : '';
 
 function pad(n){ return String(n).padStart(2,'0'); }
 function toISO(d){ return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
@@ -782,7 +790,7 @@ document.getElementById('footnote').innerHTML =
     const displayName = humanize(match.name);
     const head = document.createElement('div');
     head.className = 'indiv-cal-head';
-    head.innerHTML = `<span class="indiv-cal-name" title="${displayName}">${displayName}</span><span class="indiv-cal-total">${fmt(match.commits)}</span>`;
+    head.innerHTML = `<span class="indiv-cal-name${cosmosAgentClass(match.name)}" title="${displayName}">${displayName}</span><span class="indiv-cal-total">${fmt(match.commits)}</span>`;
     card.appendChild(head);
     const scroller = miniCalSvg(calendar);
     card.appendChild(scroller);
@@ -820,7 +828,7 @@ document.getElementById('footnote').innerHTML =
       <div class="leader-rank">${i+1}</div>
       <div>
         <div class="leader-name-row">
-          <span class="leader-name">${humanize(match.name)}</span>
+          <span class="leader-name${cosmosAgentClass(match.name)}">${humanize(match.name)}</span>
           <span class="leader-delta">${fmt(match.commits)} commit${match.commits===1?'':'s'} &middot; <span class="add">+${fmt(match.additions)}</span> <span class="del">-${fmt(match.deletions)}</span></span>
         </div>
         <div class="leader-bar-track"><div class="leader-bar-fill" style="width:${(Math.sqrt(totalLines(match))/maxLinesSqrt*100).toFixed(1)}%"></div></div>
@@ -916,7 +924,7 @@ document.getElementById('footnote').innerHTML =
       const nameLabel = flag
         ? `${humanize(match.name)}<sup class="ml-flag" title="${flag.note}">*</sup>`
         : humanize(match.name);
-      return `<tr><td class="ml-name-cell">${nameLabel}</td>${cells}</tr>`;
+      return `<tr><td class="ml-name-cell${cosmosAgentClass(match.name)}">${nameLabel}</td>${cells}</tr>`;
     }).join('') + unmatched.map(({ label }) => `
       <tr>
         <td class="ml-name-cell" style="color:var(--muted); font-style:italic; font-weight:400;">${label}</td>
@@ -954,9 +962,10 @@ document.getElementById('footnote').innerHTML =
     (((DATA.contributor_weekly && DATA.contributor_weekly[match.name]) || [])).forEach(p => byWeek[p.week] = p.commits);
     return {
       name: humanize(match.name),
+      isAgent: isCosmosAgent(match.name),
       total: match.commits,
       vals: trendWeeks.map(w => byWeek[w] || 0),
-      color: trendColors[i % trendColors.length],
+      color: isCosmosAgent(match.name) ? '--agent' : trendColors[i % trendColors.length],
       dash: dashStyles[Math.floor(i / trendColors.length) % dashStyles.length],
       dashLabel: dashNames[Math.floor(i / trendColors.length) % dashNames.length],
     };
@@ -1007,7 +1016,7 @@ document.getElementById('footnote').innerHTML =
     legendEl.innerHTML = series.map(s => {
       const isInactive = activeNames !== null && !activeNames.has(s.name);
       return `
-        <span class="item pickable${isInactive ? ' inactive' : ''}" data-name="${s.name}" tabindex="0" role="button"
+        <span class="item pickable${isInactive ? ' inactive' : ''}${s.isAgent ? ' cosmos-agent' : ''}" data-name="${s.name}" tabindex="0" role="button"
               title="${isInactive ? 'Click to add to filter' : 'Click to filter'} &middot; ${s.dashLabel} line">
           <svg class="swatch-line" width="16" height="8" viewBox="0 0 16 8">
             <line x1="0" y1="4" x2="16" y2="4" stroke="var(${s.color})" stroke-width="2.2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} />
